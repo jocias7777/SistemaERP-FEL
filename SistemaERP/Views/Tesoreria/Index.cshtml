@@ -1,0 +1,656 @@
+﻿@{
+    ViewData["Title"] = "Tesorería";
+    ViewData["Breadcrumb"] = "Finanzas";
+    var cuentas = (List<SistemaERP.Models.CuentaBancaria>)ViewBag.Cuentas;
+    var cheques = (List<SistemaERP.Models.ChequeEmitido>)ViewBag.ChequesEmitidos;
+    var posfech = (List<SistemaERP.Models.AbonoCuenta>)ViewBag.ChequesPosfechados;
+    var proyeccion = (List<SistemaERP.Controllers.ProyeccionDia>)ViewBag.Proyeccion;
+    decimal totalContable = ViewBag.TotalContable;
+    decimal totalBancario = ViewBag.TotalBancario;
+    decimal chequesTransito = ViewBag.ChequesTransito;
+}
+<style>
+    .cuenta-card {
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        box-shadow: var(--shadow-sm);
+        padding: 16px
+    }
+
+    .cuenta-banco {
+        font-size: .75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: var(--color-text-muted)
+    }
+
+    .cuenta-num {
+        font-family: monospace;
+        font-size: .8125rem;
+        color: var(--color-text-secondary)
+    }
+
+    .proy-bar {
+        height: 6px;
+        border-radius: 10px;
+        margin-top: 3px;
+        display: flex;
+        overflow: hidden
+    }
+
+    .proy-cobro {
+        background: #16a34a
+    }
+
+    .proy-pago {
+        background: #dc2626
+    }
+
+    .conc-estado {
+        font-size: .75rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 20px
+    }
+
+    .conc-FIRMADA {
+        background: #f0fdf4;
+        color: #16a34a
+    }
+
+    .conc-EN_PROCESO {
+        background: #fffbeb;
+        color: #d97706
+    }
+
+    .modal-tabs {
+        display: flex;
+        gap: 0;
+        border-bottom: 1px solid var(--color-border);
+        margin: 0 -20px 20px;
+        padding: 0 20px;
+        overflow-x: auto
+    }
+
+    .modal-tab {
+        padding: 9px 14px;
+        font-size: .8125rem;
+        font-weight: 500;
+        color: var(--color-text-secondary);
+        border: none;
+        background: none;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        white-space: nowrap
+    }
+
+        .modal-tab.active {
+            color: #0e7490;
+            border-bottom-color: #0e7490;
+            font-weight: 600
+        }
+
+    .modal-tab-panel {
+        display: none
+    }
+
+        .modal-tab-panel.active {
+            display: block
+        }
+
+    .form-section {
+        border: 1px solid var(--color-border-light);
+        border-radius: 2px;
+        padding: 14px 16px;
+        margin-bottom: 14px
+    }
+
+    .form-section-title {
+        font-size: .75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: var(--color-text-muted);
+        margin-bottom: 12px
+    }
+
+    .form-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px
+    }
+
+    .form-grid-3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px
+    }
+
+    .inner-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: .8125rem
+    }
+
+        .inner-table th {
+            background: var(--color-border-light);
+            padding: 7px 10px;
+            font-size: .6875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--color-text-muted);
+            border-bottom: 1px solid var(--color-border)
+        }
+
+        .inner-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--color-border-light);
+            vertical-align: middle
+        }
+
+        .inner-table tr:last-child td {
+            border-bottom: none
+        }
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Tesorería</h1>
+        <p class="page-subtitle">Cuentas bancarias · Conciliación · Cheques · Proyección de saldo</p>
+    </div>
+    <div class="page-actions">
+        <button class="btn-secondary-app" onclick="abrirConciliacion()">
+            <i class="bi bi-check2-all"></i> Conciliación bancaria
+        </button>
+        <button class="btn-primary-app" onclick="abrirCrearCuenta()">
+            <i class="bi bi-bank"></i> Nueva cuenta
+        </button>
+    </div>
+</div>
+
+<!-- KPIs SALDOS -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
+    <div class="stat-card" style="border-left:3px solid #0e7490">
+        <div class="stat-label">Saldo total contable</div>
+        <div class="stat-value" style="font-size:1.25rem">Q @totalContable.ToString("N2")</div>
+        <div class="stat-sub">Según libros del sistema</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #16a34a">
+        <div class="stat-label">Saldo bancario</div>
+        <div class="stat-value" style="font-size:1.25rem">Q @totalBancario.ToString("N2")</div>
+        <div class="stat-sub">Según estado de cuenta</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #d97706">
+        <div class="stat-label">Cheques en tránsito</div>
+        <div class="stat-value" style="font-size:1.25rem">Q @chequesTransito.ToString("N2")</div>
+        <div class="stat-sub">Emitidos pero no cobrados</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid @((totalContable - totalBancario) > 0 ? "#d97706" : "#16a34a")">
+        <div class="stat-label">Diferencia contable/bancario</div>
+        <div class="stat-value" style="font-size:1.25rem;color:@((totalContable - totalBancario) != 0 ? "#d97706" : "#16a34a")">
+            Q @Math.Abs(totalContable - totalBancario).ToString("N2")
+        </div>
+    </div>
+</div>
+
+<!-- CUENTAS BANCARIAS -->
+<div class="page-header" style="margin-bottom:12px">
+    <span style="font-size:.9375rem;font-weight:700">Cuentas bancarias</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:24px">
+    @foreach (var c in cuentas)
+    {
+        var difCuenta = c.SaldoContable - c.SaldoBancario;
+        <div class="cuenta-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+                <div>
+                    <div class="cuenta-banco">@c.NombreBanco</div>
+                    <div class="cuenta-num">@c.NumeroCuenta</div>
+                    <span class="metodo-badge" style="margin-top:4px;display:inline-block">@c.TipoCuenta · @c.Moneda</span>
+                </div>
+                <div style="text-align:right">
+                    <button class="btn-icon-app" onclick="abrirConciliacionCuenta(@c.Id,'@c.NombreBanco.Replace("'", "\\'")')">
+                        <i class="bi bi-check2-all"></i>
+                    </button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div>
+                    <div style="font-size:.75rem;color:var(--color-text-muted)">Saldo contable</div>
+                    <div style="font-size:1.125rem;font-weight:700">Q @c.SaldoContable.ToString("N2")</div>
+                </div>
+                <div>
+                    <div style="font-size:.75rem;color:var(--color-text-muted)">Saldo bancario</div>
+                    <div style="font-size:1.125rem;font-weight:700;color:@(c.SaldoBancario > 0 ? "#111827" : "#dc2626")">Q @c.SaldoBancario.ToString("N2")</div>
+                </div>
+            </div>
+            @if (Math.Abs(difCuenta) > 0.01m)
+            {
+                <div style="margin-top:8px;font-size:.8125rem;padding:6px 10px;background:@(difCuenta > 0 ? "#fffbeb" : "#fef2f2");border-radius:2px;color:@(difCuenta > 0 ? "#92400e" : "#991b1b")">
+                    Diferencia: Q @Math.Abs(difCuenta).ToString("N2")
+                    @(difCuenta > 0 ? "(libros mayor)" : "(banco mayor)")
+                </div>
+            }
+            <div style="margin-top:10px;display:flex;gap:6px">
+                <button class="btn-secondary-app" style="padding:5px 10px;font-size:.75rem;flex:1"
+                        onclick="actualizarSaldoBancario(@c.Id, @c.SaldoBancario)">
+                    <i class="bi bi-pencil"></i> Actualizar saldo
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- PROYECCIÓN DE SALDO 30 DÍAS -->
+<div class="card" style="margin-bottom:20px">
+    <div class="card-header">
+        <span class="card-title"><i class="bi bi-graph-up me-2" style="color:#0e7490"></i>Proyección de saldo — próximos 30 días</span>
+    </div>
+    <div class="card-body" style="padding:16px">
+        @{
+            var maxSaldo = proyeccion.Any() ? proyeccion.Max(p => Math.Abs(p.SaldoProyectado)) : 1;
+            var hoy = DateTime.Today;
+        }
+        <div style="display:flex;align-items:flex-end;gap:2px;height:80px;overflow-x:auto;padding-bottom:4px">
+            @foreach (var p in proyeccion)
+            {
+                var pct = (double)(p.SaldoProyectado / (maxSaldo > 0 ? maxSaldo : 1) * 100);
+                var color = p.SaldoProyectado < 0 ? "#dc2626" : p.SaldoProyectado < 10000 ? "#d97706" : "#0e7490";
+                <div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;min-width:30px"
+                     title="@p.Fecha.ToString("dd/MM"): Q @p.SaldoProyectado.ToString("N0")">
+                    <div style="height:@(Math.Max(2, Math.Abs(pct)).ToString("F0"))px;width:20px;background:@color;border-radius:2px 2px 0 0;opacity:.85"></div>
+                    <div style="font-size:.5rem;color:var(--color-text-muted)">@p.Fecha.ToString("dd")</div>
+                </div>
+            }
+        </div>
+        <div style="display:flex;gap:16px;margin-top:8px">
+            <div style="display:flex;align-items:center;gap:4px;font-size:.75rem">
+                <div style="width:10px;height:10px;border-radius:2px;background:#0e7490"></div>Saldo saludable
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;font-size:.75rem">
+                <div style="width:10px;height:10px;border-radius:2px;background:#d97706"></div>Saldo bajo
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;font-size:.75rem">
+                <div style="width:10px;height:10px;border-radius:2px;background:#dc2626"></div>Saldo negativo
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CHEQUES EMITIDOS -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="bi bi-file-earmark-text me-2"></i>Cheques emitidos pendientes</span>
+        </div>
+        <div class="table-wrap">
+            @if (!cheques.Any())
+            {
+                <div class="empty-state" style="padding:24px"><i class="bi bi-check-circle-fill" style="color:#16a34a"></i><p>Sin cheques pendientes.</p></div>
+            }
+            else
+            {
+                <table class="inner-table">
+                    <thead><tr><th>No. Cheque</th><th>Beneficiario</th><th>Banco</th><th style="text-align:right">Monto</th><th>Emitido</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in cheques.Take(15))
+                        {
+                            <tr>
+                                <td style="font-family:monospace;font-weight:700">@c.NumeroCheque</td>
+                                <td style="font-size:.8125rem;font-weight:500">@c.Beneficiario</td>
+                                <td style="font-size:.8125rem;color:var(--color-text-muted)">@c.Cuenta?.NombreBanco</td>
+                                <td style="text-align:right;font-weight:700">Q @c.Monto.ToString("N2")</td>
+                                <td style="font-size:.8125rem">@c.FechaEmision.ToString("dd/MM/yy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="bi bi-calendar-check me-2" style="color:#d97706"></i>Cheques posfechados por cobrar</span>
+        </div>
+        <div class="table-wrap">
+            @if (!posfech.Any())
+            {
+                <div class="empty-state" style="padding:24px"><i class="bi bi-check-circle-fill" style="color:#16a34a"></i><p>Sin cheques posfechados.</p></div>
+            }
+            else
+            {
+                <table class="inner-table">
+                    <thead><tr><th>Cliente</th><th>No. Cheque</th><th style="text-align:right">Monto</th><th style="text-align:center">Fecha</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in posfech.Take(15))
+                        {
+                            bool urgente = a.FechaCheque.HasValue && a.FechaCheque.Value.Date <= DateTime.Today.AddDays(3);
+                            <tr style="@(urgente ? "background:#fffbeb" : "")">
+                                <td style="font-weight:500;font-size:.8125rem">@a.Cuenta?.Cliente?.NombreComercial</td>
+                                <td style="font-family:monospace">@a.NumeroCheque</td>
+                                <td style="text-align:right;font-weight:700">Q @a.Monto.ToString("N2")</td>
+                                <td style="text-align:center;font-size:.8125rem;color:@(urgente ? "#d97706" : "inherit");font-weight:@(urgente ? "700" : "400")">
+                                    @a.FechaCheque?.ToString("dd/MM/yy")
+                                    @if (urgente)
+                                    {
+                                        <text> ⚠</text>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CREAR CUENTA BANCARIA -->
+<div class="modal fade" id="modalCuenta" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-bank me-2" style="color:#0e7490"></i>Nueva Cuenta Bancaria</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="form-grid-2" style="margin-bottom:10px">
+                    <div><label class="lbl">Banco *</label><input class="input-app" id="cBanco" placeholder="Nombre del banco" /></div>
+                    <div><label class="lbl">No. de cuenta *</label><input class="input-app" id="cNumero" placeholder="####-####" /></div>
+                </div>
+                <div class="form-grid-3" style="margin-bottom:10px">
+                    <div>
+                        <label class="lbl">Tipo</label>
+                        <select class="input-app" id="cTipo">
+                            <option value="MONETARIA">Monetaria</option>
+                            <option value="AHORRO">Ahorro</option>
+                            <option value="INVERSION">Inversión</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Moneda</label>
+                        <select class="input-app" id="cMoneda">
+                            <option value="GTQ">GTQ</option>
+                            <option value="USD">USD</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Saldo inicial (Q)</label>
+                        <div style="position:relative">
+                            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                            <input class="input-app" id="cSaldoIni" type="number" step="0.01" value="0" style="padding-left:26px" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarCuenta()"><i class="bi bi-floppy"></i> Crear</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CONCILIACIÓN -->
+<div class="modal fade" id="modalConciliacion" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-check2-all me-2" style="color:#0e7490"></i>Conciliación — <span id="concNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="concCuentaId" />
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabConc-nueva')">Nueva conciliación</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabConc-historial');cargarHistConciliacion()">Historial</button>
+                </div>
+
+                <div class="modal-tab-panel active" id="tabConc-nueva">
+                    <div class="form-section">
+                        <div class="form-section-title">Período a conciliar</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Mes *</label>
+                                <select class="input-app" id="concMes">
+                                    @for (int m = 1; m <= 12; m++)
+                                    {
+                                        <option value="@m" selected="@(m == DateTime.Today.Month)">@System.Globalization.CultureInfo.GetCultureInfo("es-GT").DateTimeFormat.GetMonthName(m)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Año *</label>
+                                <input class="input-app" id="concAnio" type="number" value="@DateTime.Today.Year" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Saldos</div>
+                        <div class="form-grid-2">
+                            <div>
+                                <label class="lbl">Saldo según estado de cuenta bancario (Q)</label>
+                                <div style="position:relative">
+                                    <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                                    <input class="input-app" id="concSaldoBanco" type="number" step="0.01" style="padding-left:26px" oninput="calcDifConc()" />
+                                </div>
+                            </div>
+                            <div>
+                                <label class="lbl">Saldo según libros del sistema (Q)</label>
+                                <div style="position:relative">
+                                    <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                                    <input class="input-app" id="concSaldoLibros" type="number" step="0.01" style="padding-left:26px" oninput="calcDifConc()" />
+                                </div>
+                            </div>
+                        </div>
+                        <div id="concDifBloque" style="display:none;margin-top:12px;padding:12px;border-radius:2px" id="concDifDiv">
+                            <div style="font-weight:700" id="concDifTexto"></div>
+                        </div>
+                    </div>
+                    <div class="alert-app info" style="margin-top:4px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>
+                            Las diferencias normales se originan por: <strong>cheques en tránsito</strong> (emitidos pero no cobrados),
+                            <strong>depósitos en tránsito</strong> (ingresados al sistema pero no reflejados), y
+                            <strong>cargos bancarios</strong> pendientes de registrar.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-tab-panel" id="tabConc-historial">
+                    <div id="histConciliacion">
+                        <div class="empty-state"><div class="spinner-border text-secondary"></div></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarConciliacion()">
+                    <i class="bi bi-floppy"></i> Crear conciliación
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ACTUALIZAR SALDO BANCARIO -->
+<div class="modal fade" id="modalSaldoBancario" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:380px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Actualizar saldo bancario</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="sbCuentaId" />
+                <div class="alert-app info" style="margin-bottom:12px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>Ingresa el saldo actual según el estado de cuenta del banco (no el saldo del sistema).</div>
+                </div>
+                <label class="lbl">Saldo bancario actual (Q) *</label>
+                <div style="position:relative">
+                    <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                    <input class="input-app" id="sbSaldo" type="number" step="0.01" style="padding-left:26px;font-size:1.125rem;font-weight:700" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="confirmarSaldoBancario()"><i class="bi bi-floppy"></i> Actualizar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+        async function post(url, d) {
+            const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+            return r.json();
+        }
+        function switchTab(e, id) {
+            const w=e.target.closest('.modal-body');
+            w.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('active'));
+            w.querySelectorAll('.modal-tab-panel').forEach(p=>p.classList.remove('active'));
+            e.target.classList.add('active');
+            document.getElementById(id)?.classList.add('active');
+        }
+
+        // ── Cuenta bancaria ────────────────────────────────────────
+        function abrirCrearCuenta() {
+            new bootstrap.Modal(document.getElementById('modalCuenta')).show();
+        }
+        async function guardarCuenta() {
+            const dto = {
+                NombreBanco: document.getElementById('cBanco').value,
+                NumeroCuenta: document.getElementById('cNumero').value,
+                TipoCuenta: document.getElementById('cTipo').value,
+                Moneda: document.getElementById('cMoneda').value,
+                SaldoInicial: parseFloat(document.getElementById('cSaldoIni').value)||0
+            };
+            if (!dto.NombreBanco || !dto.NumeroCuenta) { showToast('Banco y número son obligatorios.','warning'); return; }
+            const r = await post('/Tesoreria/CrearCuenta', dto);
+            if (r.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('modalCuenta'))?.hide();
+                showToast(r.msg,'success');
+                setTimeout(()=>location.reload(),700);
+            } else showToast(r.msg,'danger');
+        }
+
+        // ── Saldo bancario ────────────────────────────────────────
+        function actualizarSaldoBancario(id, saldoActual) {
+            document.getElementById('sbCuentaId').value = id;
+            document.getElementById('sbSaldo').value = parseFloat(saldoActual).toFixed(2);
+            new bootstrap.Modal(document.getElementById('modalSaldoBancario')).show();
+        }
+        async function confirmarSaldoBancario() {
+            const dto = {
+                CuentaId: parseInt(document.getElementById('sbCuentaId').value),
+                SaldoBancario: parseFloat(document.getElementById('sbSaldo').value)||0
+            };
+            const r = await post('/Tesoreria/ActualizarSaldoBancario', dto);
+            if (r.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('modalSaldoBancario'))?.hide();
+                showToast(`Saldo actualizado. Diferencia con libros: Q ${Math.abs(r.diferencia).toFixed(2)}`,'success');
+                setTimeout(()=>location.reload(),700);
+            }
+        }
+
+        // ── Conciliación ──────────────────────────────────────────
+        let concCuentaActual = 0;
+        function abrirConciliacion() {
+            if (!cuentas || cuentas.length === 0) { showToast('No hay cuentas bancarias registradas.','warning'); return; }
+            abrirConciliacionCuenta(@(cuentas.Any() ? cuentas[0].Id : 0), '@(cuentas.Any() ? cuentas[0].NombreBanco : "")');
+        }
+
+        function abrirConciliacionCuenta(id, nombre) {
+            concCuentaActual = id;
+            document.getElementById('concCuentaId').value = id;
+            document.getElementById('concNombre').textContent = nombre;
+            document.getElementById('concSaldoBanco').value = '';
+            document.getElementById('concSaldoLibros').value = '';
+            document.getElementById('concDifBloque').style.display = 'none';
+            document.querySelectorAll('#modalConciliacion .modal-tab-panel').forEach(p=>p.classList.remove('active'));
+            document.getElementById('tabConc-nueva').classList.add('active');
+            document.querySelectorAll('#modalConciliacion .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+            new bootstrap.Modal(document.getElementById('modalConciliacion')).show();
+        }
+
+        function calcDifConc() {
+            const banco  = parseFloat(document.getElementById('concSaldoBanco').value)||0;
+            const libros = parseFloat(document.getElementById('concSaldoLibros').value)||0;
+            const dif    = banco - libros;
+            const bloque = document.getElementById('concDifBloque');
+            if (banco && libros) {
+                bloque.style.display='block';
+                bloque.style.background = Math.abs(dif)<=0.01 ? '#f0fdf4' : '#fffbeb';
+                bloque.style.borderLeft = '3px solid ' + (Math.abs(dif)<=0.01?'#16a34a':'#d97706');
+                document.getElementById('concDifTexto').innerHTML = Math.abs(dif)<=0.01
+                    ? '<span style="color:#16a34a">✓ Los saldos coinciden perfectamente.</span>'
+                    : `<span style="color:#d97706">Diferencia de Q ${Math.abs(dif).toFixed(2)} — ${dif>0?'El banco tiene más':'Los libros tienen más'}. Verifica cheques en tránsito y depósitos pendientes.</span>`;
+            } else bloque.style.display='none';
+        }
+
+        async function guardarConciliacion() {
+            const dto = {
+                CuentaId: parseInt(document.getElementById('concCuentaId').value),
+                Mes: parseInt(document.getElementById('concMes').value),
+                Anio: parseInt(document.getElementById('concAnio').value),
+                SaldoEstadoCuenta: parseFloat(document.getElementById('concSaldoBanco').value)||0,
+                SaldoLibros: parseFloat(document.getElementById('concSaldoLibros').value)||0
+            };
+            if (!dto.SaldoEstadoCuenta||!dto.SaldoLibros) { showToast('Ingresa ambos saldos.','warning'); return; }
+            const r = await post('/Tesoreria/CrearConciliacion', dto);
+            if (r.ok) {
+                showToast(`Conciliación creada. Diferencia: Q ${Math.abs(r.diferencia).toFixed(2)}`,'success');
+                await cargarHistConciliacion();
+            }
+        }
+
+        async function cargarHistConciliacion() {
+            const r = await fetch(`/Tesoreria/Conciliaciones?cuentaId=${concCuentaActual}`);
+            const lista = await r.json();
+            document.getElementById('histConciliacion').innerHTML = lista.length
+                ? `<table class="inner-table">
+                    <thead><tr><th>Período</th><th style="text-align:right">Saldo banco</th><th style="text-align:right">Saldo libros</th><th style="text-align:right">Diferencia</th><th>Estado</th><th>Aprobado</th><th style="width:80px;text-align:center">Firmar</th></tr></thead>
+                    <tbody>
+                        ${lista.map(c=>`<tr>
+                            <td style="font-weight:600">${['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][c.mes]} ${c.anio}</td>
+                            <td style="text-align:right">Q ${c.saldoEstadoCuenta.toFixed(2)}</td>
+                            <td style="text-align:right">Q ${c.saldoLibros.toFixed(2)}</td>
+                            <td style="text-align:right;font-weight:700;color:${Math.abs(c.diferencia)>0.01?'#d97706':'#16a34a'}">
+                                ${c.diferencia>0?'+':''}Q ${c.diferencia.toFixed(2)}
+                            </td>
+                            <td><span class="conc-estado conc-${c.estado}">${c.estado.replace('_',' ')}</span></td>
+                            <td style="font-size:.8125rem">${c.aprobadoPor??'—'}</td>
+                            <td style="text-align:center">
+                                ${c.estado==='EN_PROCESO'
+                                    ? `<button class="btn-primary-app" style="padding:4px 8px;font-size:.75rem" onclick="firmarConc(${c.id})">
+                                           <i class="bi bi-pen"></i> Firmar
+                                       </button>`
+                                    : '<i class="bi bi-check-circle-fill" style="color:#16a34a"></i>'}
+                            </td>
+                        </tr>`).join('')}
+                    </tbody>
+                   </table>`
+                : '<div class="empty-state"><i class="bi bi-check2-all"></i><p>Sin conciliaciones para esta cuenta.</p></div>';
+        }
+
+        async function firmarConc(id) {
+            showConfirm({ title:'¿Firmar y archivar conciliación?', msg:'La conciliación quedará archivada con tu firma digital. No podrá modificarse después.', type:'warning', btnText:'Firmar y archivar',
+                onConfirm: async () => {
+                    const r = await post('/Tesoreria/FirmarConciliacion',{Id:id});
+                    if(r.ok){showToast(r.msg,'success');await cargarHistConciliacion();}
+                }
+            });
+        }
+
+        // Hacer que cuentas esté disponible para JS
+        const cuentas = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(cuentas.Select(c => new { c.Id, c.NombreBanco })));
+    </script>
+}

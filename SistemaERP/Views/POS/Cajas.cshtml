@@ -1,0 +1,445 @@
+@model SistemaERP.Models.POSCajasViewModel
+@{
+    ViewData["Title"] = "Cajas POS";
+    ViewData["Breadcrumb"] = "Ventas › Punto de Venta";
+}
+
+<style>
+.posc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.posc-stat {
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: 2px;
+    padding: 8px 16px;
+}
+.posc-stat-label {
+    font-size: .75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--color-text-muted);
+    margin-bottom: 4px;
+}
+.posc-stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+}
+.posc-main-card {
+    overflow: hidden;
+}
+.posc-main-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px 20px 8px;
+}
+.posc-main-body {
+    padding: 0 20px 20px;
+}
+.posc-toolbar-card {
+    overflow: hidden;
+}
+.posc-toolbar {
+    padding: 16px;
+    border-bottom: 1px solid var(--color-border-light);
+    background: #fff;
+}
+.posc-toolbar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.posc-search {
+    position: relative;
+    flex: 0 1 240px;
+    min-width: 180px;
+}
+.posc-search .input-app {
+    width: 100%;
+    padding-left: 32px;
+}
+.posc-search i {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-text-muted);
+}
+.posc-toolbar .input-app {
+    width: auto;
+}
+.posc-filter-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.posc-toolbar-side {
+    margin-left: auto;
+}
+.posc-meta {
+    font-size: .8125rem;
+    color: var(--color-text-muted);
+    margin-top: 10px;
+}
+.posc-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+}
+.posc-status.active {
+    background: #ecfdf5;
+    color: #15803d;
+}
+.posc-status.inactive {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+.posc-session {
+    font-size: .75rem;
+    color: var(--color-text-muted);
+}
+.posc-session.open {
+    color: #0e7490;
+    font-weight: 600;
+}
+.posc-actions {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+}
+.posc-inline-note {
+    display: none;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+    border-radius: 2px;
+    font-size: .8125rem;
+}
+.posc-inline-note.show {
+    display: block;
+}
+@@media (max-width: 900px) {
+    .posc-grid {
+        grid-template-columns: 1fr;
+    }
+}
+@@media (max-width: 640px) {
+    .posc-main-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .posc-toolbar-side {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+</style>
+
+<div class="card posc-main-card">
+<div class="posc-main-header">
+    <div>
+        <h1 class="page-title">Cajas POS</h1>
+        <p class="page-subtitle">Administra las cajas que luego estarán disponibles para apertura y operación en punto de venta.</p>
+    </div>
+    <div class="page-actions">
+        <a href="@Url.Action("AperturaCierre", "POS")" class="btn-secondary-app">
+            <i class="bi bi-lock"></i> Apertura / Cierre
+        </a>
+    </div>
+</div>
+
+<div class="posc-main-body">
+<div class="posc-grid">
+    <div class="posc-stat">
+        <div class="posc-stat-label">Total Cajas</div>
+        <div class="posc-stat-value">@Model.TotalCajas</div>
+    </div>
+    <div class="posc-stat">
+        <div class="posc-stat-label">Cajas Activas</div>
+        <div class="posc-stat-value">@Model.CajasActivas</div>
+    </div>
+    <div class="posc-stat">
+        <div class="posc-stat-label">Sesiones Abiertas</div>
+        <div class="posc-stat-value">@Model.CajasConSesionAbierta</div>
+    </div>
+</div>
+
+</div>
+
+<div class="posc-main-body">
+
+<div class="prod-table-card prod-table-outer">
+    <div class="prod-table-header">
+        <form method="get" id="frmCajas">
+            <div class="prod-toolbar">
+                <div class="prod-toolbar-search">
+                    <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                    <input class="input-app" name="q" value="@Model.Q" placeholder="Buscar por nombre, código o sucursal..." />
+                </div>
+
+                <select class="input-app" name="sucursalId" onchange="this.form.submit()">
+                    <option value="">Todas las sucursales</option>
+                    @foreach (var s in Model.Sucursales)
+                    {
+                        <option value="@s.Id" selected="@(Model.SucursalId == s.Id)">@s.Nombre</option>
+                    }
+                </select>
+
+                <select class="input-app" name="estado" onchange="this.form.submit()">
+                    <option value="">Estado: Todas</option>
+                    <option value="activo" selected="@(Model.Estado == "activo")">Activas</option>
+                    <option value="inactivo" selected="@(Model.Estado == "inactivo")">Inactivas</option>
+                </select>
+
+                <div class="prod-toolbar-actions">
+                    <button type="submit" class="btn-primary-app prod-filter-icon-btn" title="Filtrar" aria-label="Filtrar">
+                        <i class="bi bi-funnel-fill"></i>
+                    </button>
+
+                    <a href="@Url.Action("Cajas", "POS")" class="btn-secondary-app prod-filter-icon-btn prod-filter-reset" title="Limpiar" aria-label="Limpiar">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </a>
+                </div>
+
+                <div class="prod-toolbar-primary">
+                    <button type="button" class="btn-primary-app" onclick="abrirNuevaCaja()">
+                        <i class="bi bi-plus-lg"></i> Nueva Caja
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="prod-table-wrap">
+        @Html.AntiForgeryToken()
+
+        @if (!Model.Cajas.Any())
+        {
+            <div class="empty-state" style="padding:40px 20px">
+                <i class="bi bi-cash-stack"></i>
+                <p>No hay cajas para mostrar.</p>
+                <button type="button" class="btn-primary-app" onclick="abrirNuevaCaja()">
+                    <i class="bi bi-plus-lg"></i> Crear primera caja
+                </button>
+            </div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Caja</th>
+                        <th>Código</th>
+                        <th>Sucursal</th>
+                        <th>Sesión actual</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center;width:120px">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Cajas)
+                    {
+                        <tr>
+                            <td style="font-weight:600">@item.Nombre</td>
+                            <td><span class="metodo-badge">@item.Codigo</span></td>
+                            <td>@item.SucursalNombre</td>
+                            <td>
+                                @if (item.TieneSesionAbierta)
+                                {
+                                    <div class="posc-session open">
+                                        <i class="bi bi-circle-fill" style="font-size:.45rem"></i>
+                                        Abierta
+                                    </div>
+                                    <div class="posc-session">Usuario: @(item.UsuarioSesion ?? "—")</div>
+                                }
+                                else
+                                {
+                                    <div class="posc-session">Sin sesión abierta</div>
+                            }
+                        </td>
+                        <td style="text-align:center">
+                            <span class="posc-status @(item.Activo ? "active" : "inactive")">
+                                <i class="bi bi-@(item.Activo ? "check-circle-fill" : "pause-circle-fill")"></i>
+                                @(item.Activo ? "Activa" : "Inactiva")
+                            </span>
+                        </td>
+                        <td>
+                            <div class="posc-actions">
+                                <button class="btn-icon-app"
+                                        type="button"
+                                        title="Editar"
+                                        data-id="@item.Id"
+                                        data-nombre="@item.Nombre"
+                                        data-codigo="@item.Codigo"
+                                        data-sucursalid="@item.SucursalId"
+                                        data-activo="@item.Activo.ToString().ToLower()"
+                                        onclick="abrirEditarCaja(this)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn-icon-app"
+                                        type="button"
+                                        title="@(item.Activo ? "Desactivar" : "Activar")"
+                                        onclick="toggleCaja(@item.Id, @item.Activo.ToString().ToLower())">
+                                    <i class="bi bi-@(item.Activo ? "toggle-on text-success" : "toggle-off")"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="modalCajaCatalogo" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-md modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cajaModalTitle">Nueva Caja</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="cajaId" />
+                <div class="form-section">
+                    <div style="margin-bottom:12px">
+                        <label class="lbl">Sucursal *</label>
+                        <select class="input-app" id="cajaSucursalId">
+                            <option value="">Seleccionar...</option>
+                            @foreach (var s in Model.Sucursales)
+                            {
+                                <option value="@s.Id">@s.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-grid-2">
+                        <div>
+                            <label class="lbl">Nombre *</label>
+                            <input class="input-app" id="cajaNombre" placeholder="Ej: Caja Mostrador" />
+                        </div>
+                        <div>
+                            <label class="lbl">Código *</label>
+                            <input class="input-app" id="cajaCodigo" placeholder="Ej: CJ-01" />
+                        </div>
+                    </div>
+                    <div style="margin-top:14px">
+                        <label class="check-toggle">
+                            <input type="checkbox" id="cajaActivo" checked />
+                            Activa para apertura y uso en POS
+                        </label>
+                    </div>
+                    <div class="posc-inline-note" id="cajaActivoNote">
+                        Si guardas esta caja como inactiva, no aparecerá disponible en apertura y cierre.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarCajaCatalogo()">Guardar caja</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tokCaja = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+
+async function postCaja(url, data) {
+    const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': tokCaja },
+        body: JSON.stringify(data)
+    });
+    return r.json();
+}
+
+function toggleCajaNote() {
+    const note = document.getElementById('cajaActivoNote');
+    const activo = document.getElementById('cajaActivo');
+    note?.classList.toggle('show', !(activo?.checked ?? true));
+}
+
+function abrirNuevaCaja() {
+    document.getElementById('cajaModalTitle').textContent = 'Nueva Caja';
+    document.getElementById('cajaId').value = '';
+    document.getElementById('cajaSucursalId').value = '';
+    document.getElementById('cajaNombre').value = '';
+    document.getElementById('cajaCodigo').value = '';
+    document.getElementById('cajaActivo').checked = true;
+    toggleCajaNote();
+    new bootstrap.Modal(document.getElementById('modalCajaCatalogo')).show();
+}
+
+function abrirEditarCaja(btn) {
+    document.getElementById('cajaModalTitle').textContent = 'Editar Caja';
+    document.getElementById('cajaId').value = btn.dataset.id ?? '';
+    document.getElementById('cajaSucursalId').value = btn.dataset.sucursalid ?? '';
+    document.getElementById('cajaNombre').value = btn.dataset.nombre ?? '';
+    document.getElementById('cajaCodigo').value = btn.dataset.codigo ?? '';
+    document.getElementById('cajaActivo').checked = (btn.dataset.activo ?? 'true') === 'true';
+    toggleCajaNote();
+    new bootstrap.Modal(document.getElementById('modalCajaCatalogo')).show();
+}
+
+async function guardarCajaCatalogo() {
+    const dto = {
+        Id: parseInt(document.getElementById('cajaId').value || '0'),
+        SucursalId: parseInt(document.getElementById('cajaSucursalId').value || '0'),
+        Nombre: document.getElementById('cajaNombre').value,
+        Codigo: document.getElementById('cajaCodigo').value,
+        Activo: document.getElementById('cajaActivo').checked
+    };
+
+    if (!dto.SucursalId) { showToast('Selecciona una sucursal.', 'warning'); return; }
+    if (!dto.Nombre.trim()) { showToast('El nombre de la caja es obligatorio.', 'warning'); return; }
+    if (!dto.Codigo.trim()) { showToast('El código de la caja es obligatorio.', 'warning'); return; }
+
+    const r = await postCaja('/POS/GuardarCajaCatalogo', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalCajaCatalogo'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(() => window.location.reload(), 500);
+    } else {
+        showToast(r.msg, 'danger');
+    }
+}
+
+function toggleCaja(id, activo) {
+    showConfirm({
+        title: activo ? '¿Desactivar caja?' : '¿Activar caja?',
+        msg: activo
+            ? 'La caja dejará de aparecer en apertura y cierre.'
+            : 'La caja volverá a estar disponible para el POS.',
+        type: activo ? 'danger' : 'warning',
+        btnText: activo ? 'Desactivar' : 'Activar',
+        onConfirm: async () => {
+            const r = await postCaja('/POS/ToggleCajaCatalogo', { Id: id });
+            if (r.ok) {
+                showToast(r.msg, 'success');
+                setTimeout(() => window.location.reload(), 400);
+            } else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+document.getElementById('cajaActivo')?.addEventListener('change', toggleCajaNote);
+</script>
+}

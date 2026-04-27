@@ -1,0 +1,649 @@
+﻿@{
+    ViewData["Title"] = "Bodegas";
+    ViewData["Breadcrumb"] = "Inventario";
+    var bodegas = (List<SistemaERP.Models.Bodega>)ViewBag.Bodegas;
+    var stockPorBodega = ViewBag.StockPorBodega as List<dynamic> ?? new();
+    var sucursales = (List<SistemaERP.Models.Sucursal>)ViewBag.Sucursales;
+}
+<style>
+.tipo-bodega { font-size:.6875rem;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:uppercase; }
+.tb-PRINCIPAL{background:#eff6ff;color:#1d4ed8}
+.tb-TRANSITO{background:#ecfeff;color:#0891b2}
+.tb-CUARENTENA{background:#fffbeb;color:#d97706}
+.tb-DEVOLUCION_CLIENTE{background:#fef2f2;color:#dc2626}
+.tb-DEVOLUCION_PROVEEDOR{background:#fff7ed;color:#ea580c}
+.tb-RECHAZO{background:#f1f5f9;color:#64748b}
+.tb-MUESTRAS{background:#fdf4ff;color:#9333ea}
+.tb-ACTIVOS{background:#f0fdf4;color:#16a34a}
+.modal-tabs{display:flex;gap:0;border-bottom:1px solid var(--color-border);margin:0 -20px 20px;padding:0 20px;overflow-x:auto}
+.modal-tab{padding:9px 14px;font-size:.8125rem;font-weight:500;color:var(--color-text-secondary);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.modal-tab.active{color:#0e7490;border-bottom-color:#0e7490;font-weight:600}
+.modal-tab-panel{display:none}.modal-tab-panel.active{display:block}
+.form-section{border:1px solid var(--color-border-light);border-radius:2px;padding:14px 16px;margin-bottom:14px}
+.form-section-title{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:12px}
+.form-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.form-grid-5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ub-tree{font-family:monospace;font-size:.8125rem}
+.ub-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--color-border-light)}
+.ub-item:hover{background:#f8f9fa}
+.ub-code{font-weight:700;color:#0e7490;min-width:140px}
+.inner-table{width:100%;border-collapse:collapse;font-size:.8125rem}
+.inner-table th{background:var(--color-border-light);padding:7px 10px;font-size:.6875rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);border-bottom:1px solid var(--color-border)}
+.inner-table td{padding:8px 10px;border-bottom:1px solid var(--color-border-light);vertical-align:middle}
+.inner-table tr:last-child td{border-bottom:none}
+.inv-estado{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;font-weight:600;padding:3px 10px;border-radius:20px}
+.inv-EN_PROCESO{background:#fffbeb;color:#d97706}
+.inv-PENDIENTE_APROBACION{background:#ecfeff;color:#0891b2}
+.inv-APROBADO{background:#f0fdf4;color:#16a34a}
+.inv-CERRADO{background:#f1f5f9;color:#64748b}
+.page-btn{width:30px;height:30px;border:1px solid var(--color-border);border-radius:2px;background:#fff;font-size:.8125rem;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-primary);text-decoration:none}
+.page-btn:hover,.page-btn.active{background:#0e7490;color:#fff;border-color:#0e7490}
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Control de Bodegas</h1>
+        <p class="page-subtitle">@bodegas.Count bodega(s) · Ubicaciones, stock, movimientos e inventarios físicos</p>
+    </div>
+    <div class="page-actions">
+        <button class="btn-primary-app" onclick="abrirCrear()">
+            <i class="bi bi-plus-lg"></i> Nueva Bodega
+        </button>
+    </div>
+</div>
+
+<!-- GRID DE BODEGAS -->
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-bottom:24px">
+    @foreach (var b in bodegas)
+    {
+        var sp = stockPorBodega.FirstOrDefault(x => x.BodegaId == b.Id);
+        int totalProds = sp != null ? (int)sp.TotalProductos : 0;
+        decimal valorTotal = sp != null ? (decimal)sp.ValorTotal : 0;
+        <div class="card" id="cardBodega-@b.Id">
+            <div class="card-header">
+                <div>
+                    <div style="font-weight:700;font-size:.9375rem">@b.Nombre</div>
+                    <div style="font-size:.75rem;color:var(--color-text-muted)">@b.Codigo · @b.Sucursal?.Nombre</div>
+                </div>
+                <span class="tipo-bodega tb-@b.TipoBodega">@b.TipoBodega.Replace("_"," ")</span>
+            </div>
+            <div class="card-body">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+                    <div>
+                        <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted)">Productos</div>
+                        <div style="font-size:1.375rem;font-weight:700">@totalProds</div>
+                    </div>
+                    <div>
+                        <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted)">Valor stock</div>
+                        <div style="font-size:1rem;font-weight:700;color:#0e7490">Q @valorTotal.ToString("N0")</div>
+                    </div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary-app" onclick="abrirDetalleBodega(@b.Id,'@b.Nombre.Replace("'","\\'")')" style="padding:5px 10px;font-size:.75rem">
+                        <i class="bi bi-eye"></i> Ver stock
+                    </button>
+                    <button class="btn-secondary-app" onclick="abrirUbicaciones(@b.Id,'@b.Nombre.Replace("'","\\'")')" style="padding:5px 10px;font-size:.75rem">
+                        <i class="bi bi-map"></i> Ubicaciones
+                    </button>
+                    <button class="btn-secondary-app" onclick="abrirInventarioFisico(@b.Id,'@b.Nombre.Replace("'","\\'")')" style="padding:5px 10px;font-size:.75rem">
+                        <i class="bi bi-clipboard-data"></i> Inv. Físico
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- MODAL CREAR BODEGA -->
+<div class="modal fade" id="modalCrear" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:500px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-building-gear me-2" style="color:#0e7490"></i>Nueva Bodega</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="form-grid-2" style="margin-bottom:12px">
+                    <div><label class="lbl">Nombre *</label><input class="input-app" id="bNombre" /></div>
+                    <div><label class="lbl">Código *</label><input class="input-app" id="bCodigo" placeholder="BOD-01" /></div>
+                </div>
+                <div class="form-grid-2" style="margin-bottom:12px">
+                    <div>
+                        <label class="lbl">Sucursal</label>
+                        <select class="input-app" id="bSucursal">
+                            @foreach (var s in sucursales)
+                            { <option value="@s.Id">@s.Nombre</option> }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Tipo de bodega</label>
+                        <select class="input-app" id="bTipo">
+                            @foreach (var t in new[]{
+                                ("PRINCIPAL","Principal de venta"),
+                                ("TRANSITO","Tránsito / Recepción"),
+                                ("CUARENTENA","Cuarentena"),
+                                ("DEVOLUCION_CLIENTE","Devoluciones de clientes"),
+                                ("DEVOLUCION_PROVEEDOR","Devoluciones a proveedor"),
+                                ("RECHAZO","Rechazos / Merma"),
+                                ("MUESTRAS","Muestras"),
+                                ("ACTIVOS","Activos fijos")
+                            })
+                            { <option value="@t.Item1">@t.Item2</option> }
+                        </select>
+                    </div>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:.8125rem;cursor:pointer">
+                    <input type="checkbox" id="bVirtual" style="accent-color:#0e7490" /> Bodega virtual (no física)
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarBodega()"><i class="bi bi-floppy"></i> Crear</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DETALLE STOCK -->
+<div class="modal fade" id="modalDetalle" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-boxes me-2"></i>Stock — <span id="detNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div style="display:flex;gap:8px;margin-bottom:14px">
+                    <div style="position:relative;flex:1">
+                        <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                        <input class="input-app" style="padding-left:32px" id="stockQ" placeholder="Buscar producto..."
+                               oninput="cargarStock()" />
+                    </div>
+                    <button class="btn-secondary-app" onclick="cargarMovimientos()">
+                        <i class="bi bi-clock-history"></i> Ver movimientos
+                    </button>
+                </div>
+                <input type="hidden" id="detBodegaId"/>
+                <div id="stockContainer">
+                    <div class="empty-state"><div class="spinner-border text-secondary"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL UBICACIONES -->
+<div class="modal fade" id="modalUbicaciones" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-map me-2" style="color:#0e7490"></i>Ubicaciones — <span id="ubNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="ubBodegaId"/>
+                <div class="alert-app info" style="margin-bottom:14px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>Define la estructura jerárquica: <strong>Zona → Pasillo → Estante → Nivel → Posición</strong>. El código se genera automáticamente.</div>
+                </div>
+                <div class="form-section">
+                    <div class="form-section-title">Agregar ubicación</div>
+                    <div class="form-grid-5">
+                        <div><label class="lbl">Zona *</label><input class="input-app" id="ubZona" placeholder="A" maxlength="4" style="text-transform:uppercase"/></div>
+                        <div><label class="lbl">Pasillo</label><input class="input-app" id="ubPasillo" placeholder="01" maxlength="4"/></div>
+                        <div><label class="lbl">Estante</label><input class="input-app" id="ubEstante" placeholder="B" maxlength="4"/></div>
+                        <div><label class="lbl">Nivel</label><input class="input-app" id="ubNivel" placeholder="1" maxlength="4"/></div>
+                        <div><label class="lbl">Posición</label><input class="input-app" id="ubPosicion" placeholder="01" maxlength="4"/></div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+                        <div style="flex:1">
+                            <div style="font-size:.75rem;color:var(--color-text-muted)">Código generado:</div>
+                            <div style="font-family:monospace;font-weight:700;color:#0e7490;font-size:.9375rem" id="ubCodigoPreview">—</div>
+                        </div>
+                        <button type="button" class="btn-primary-app" onclick="guardarUbicacion()">
+                            <i class="bi bi-plus"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+                <div id="listaUbicaciones">
+                    <div class="empty-state"><div class="spinner-border text-secondary"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL INVENTARIO FÍSICO -->
+<div class="modal fade" id="modalInventario" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-clipboard-data me-2" style="color:#0e7490"></i>Inventario Físico — <span id="invNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="invBodegaId"/>
+                <input type="hidden" id="invActualId"/>
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabInv-historial')">Historial</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabInv-conteo')">Conteo activo</button>
+                </div>
+
+                <!-- Historial -->
+                <div class="modal-tab-panel active" id="tabInv-historial">
+                    <div id="historialInv"></div>
+                    <div style="margin-top:16px">
+                        <button class="btn-primary-app" onclick="iniciarInventarioFisico()">
+                            <i class="bi bi-plus-lg"></i> Iniciar nuevo inventario físico
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Conteo activo -->
+                <div class="modal-tab-panel" id="tabInv-conteo">
+                    <div class="alert-app warning" style="margin-bottom:14px">
+                        <i class="bi bi-eye-slash-fill"></i>
+                        <div>
+                            <strong>Conteo a ciegas activado</strong> — Las cantidades del sistema están ocultas para el bodeguero hasta que complete el conteo.
+                            Se requieren <strong>2 conteos independientes</strong>. Si hay diferencia, se solicita un tercero.
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;margin-bottom:14px">
+                        <div style="flex:1;position:relative">
+                            <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                            <input class="input-app" style="padding-left:32px" id="conteoQ" placeholder="Buscar producto en conteo..." oninput="filtrarConteo()" />
+                        </div>
+                        <button class="btn-secondary-app" onclick="toggleSistema()">
+                            <i class="bi bi-eye" id="iconoSistema"></i> Ver cantidades sistema
+                        </button>
+                    </div>
+                    <table class="inner-table" id="tblConteo">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th style="text-align:center">Sistema</th>
+                                <th style="text-align:center">Conteo 1</th>
+                                <th style="text-align:center">Conteo 2</th>
+                                <th style="text-align:center">Conteo 3</th>
+                                <th style="text-align:center">Final</th>
+                                <th style="text-align:center">Diferencia</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bodyConteo"></tbody>
+                    </table>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+                        <button class="btn-secondary-app" onclick="enviarAprobacionInv()">
+                            <i class="bi bi-send"></i> Enviar a aprobación
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+let mostrarSistema = false;
+let conteoData = [];
+
+async function post(url, d) {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+    return r.json();
+}
+function switchTab(e, id) {
+    const w = e.target.closest('.modal-body');
+    w.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('active'));
+    w.querySelectorAll('.modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById(id)?.classList.add('active');
+}
+
+// ── CREAR BODEGA ───────────────────────────────────────────
+function abrirCrear() {
+    new bootstrap.Modal(document.getElementById('modalCrear')).show();
+}
+async function guardarBodega() {
+    const dto = {
+        SucursalId: parseInt(document.getElementById('bSucursal').value)||1,
+        Nombre: document.getElementById('bNombre').value.trim(),
+        Codigo: document.getElementById('bCodigo').value.trim(),
+        TipoBodega: document.getElementById('bTipo').value,
+        EsVirtual: document.getElementById('bVirtual').checked
+    };
+    if (!dto.Nombre || !dto.Codigo) { showToast('Nombre y código son obligatorios.','warning'); return; }
+    const r = await post('/Bodegas/Crear', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalCrear'))?.hide();
+        showToast(r.msg,'success');
+        setTimeout(()=>location.reload(),700);
+    } else showToast(r.msg,'danger');
+}
+
+// ── STOCK DE BODEGA ────────────────────────────────────────
+async function abrirDetalleBodega(id, nombre) {
+    document.getElementById('detBodegaId').value = id;
+    document.getElementById('detNombre').textContent = nombre;
+    document.getElementById('stockQ').value = '';
+    new bootstrap.Modal(document.getElementById('modalDetalle')).show();
+    await cargarStock();
+}
+
+async function cargarStock(page=1) {
+    const id = document.getElementById('detBodegaId').value;
+    const q  = document.getElementById('stockQ').value;
+    const r  = await fetch(`/Bodegas/Stock?bodegaId=${id}&q=${encodeURIComponent(q)}&page=${page}`);
+    const data = await r.json();
+
+    document.getElementById('stockContainer').innerHTML = data.stock.length
+        ? `<div style="overflow-x:auto">
+            <table class="inner-table">
+                <thead><tr><th>Código</th><th>Producto</th><th>Ubicación</th><th style="text-align:right">Cantidad</th><th style="text-align:right">Reservada</th><th style="text-align:right">Disponible</th><th style="text-align:right">Costo prom.</th><th style="text-align:right">Valor</th></tr></thead>
+                <tbody>
+                    ${data.stock.map(s=>`<tr style="${s.bajominimo?'background:#fef2f2':''}">
+                        <td style="font-family:monospace;font-size:.8125rem">${s.codigo}</td>
+                        <td style="font-weight:500">${s.nombre} ${s.bajominimo?'<span style="font-size:.625rem;background:#dc2626;color:#fff;padding:1px 5px;border-radius:10px">BAJO MÍN</span>':''}</td>
+                        <td><span style="font-family:monospace;font-size:.75rem;background:#f0fdf4;color:#166534;padding:2px 7px;border-radius:2px">${s.ubicacion}</span></td>
+                        <td style="text-align:right;font-weight:700">${s.cantidad.toFixed(2)} ${s.um}</td>
+                        <td style="text-align:right;color:#d97706">${s.cantidadReservada.toFixed(2)}</td>
+                        <td style="text-align:right;font-weight:700;color:#16a34a">${s.disponible.toFixed(2)}</td>
+                        <td style="text-align:right">Q ${s.costoPromedio.toFixed(4)}</td>
+                        <td style="text-align:right;font-weight:600">Q ${s.valorTotal.toFixed(2)}</td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>
+           </div>
+           <div style="display:flex;justify-content:space-between;padding:10px 0;font-size:.8125rem;color:var(--color-text-muted)">
+               <span>${data.total} producto(s)</span>
+           </div>`
+        : '<div class="empty-state"><i class="bi bi-box-seam"></i><p>Sin stock en esta bodega.</p></div>';
+}
+
+async function cargarMovimientos(page=1) {
+    const id = document.getElementById('detBodegaId').value;
+    const r  = await fetch(`/Bodegas/Movimientos?bodegaId=${id}&page=${page}`);
+    const data = await r.json();
+    const colores = {
+        ENTRADA_COMPRA:'#16a34a', SALIDA_VENTA:'#dc2626', AJUSTE_ENTRADA:'#2563eb',
+        AJUSTE_SALIDA:'#d97706', TRASLADO_ENTRADA:'#0891b2', TRASLADO_SALIDA:'#ea580c',
+        MERMA:'#64748b'
+    };
+    document.getElementById('stockContainer').innerHTML = `
+        <table class="inner-table">
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Producto</th><th style="text-align:center">Cantidad</th><th style="text-align:right">Antes</th><th style="text-align:right">Después</th><th>Referencia</th><th>Usuario</th></tr></thead>
+            <tbody>
+                ${data.movimientos.map(m=>`<tr>
+                    <td style="font-size:.8125rem">${m.fecha}</td>
+                    <td><span style="font-size:.6875rem;font-weight:700;color:${colores[m.tipoMovimiento]||'#64748b'}">${m.tipoMovimiento.replace(/_/g,' ')}</span></td>
+                    <td style="font-size:.8125rem;font-weight:500">${m.producto}</td>
+                    <td style="text-align:center;font-weight:700;color:${m.tipoMovimiento.includes('ENTRADA')?'#16a34a':'#dc2626'}">${m.tipoMovimiento.includes('ENTRADA')?'+':'−'}${m.cantidad}</td>
+                    <td style="text-align:right;font-size:.8125rem">${m.stockAnterior.toFixed(2)}</td>
+                    <td style="text-align:right;font-size:.8125rem;font-weight:700">${m.stockNuevo.toFixed(2)}</td>
+                    <td style="font-size:.8125rem;color:var(--color-text-muted)">${m.referencia??'—'}</td>
+                    <td style="font-size:.8125rem;color:var(--color-text-muted)">${m.creadoPor}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>
+        <div style="font-size:.8125rem;color:var(--color-text-muted);padding:8px 0">Total: ${data.total} movimientos</div>`;
+}
+
+// ── UBICACIONES ────────────────────────────────────────────
+async function abrirUbicaciones(id, nombre) {
+    document.getElementById('ubBodegaId').value = id;
+    document.getElementById('ubNombre').textContent = nombre;
+    ['ubZona','ubPasillo','ubEstante','ubNivel','ubPosicion'].forEach(i => { const el=document.getElementById(i); if(el)el.value=''; });
+    document.getElementById('ubCodigoPreview').textContent = '—';
+    new bootstrap.Modal(document.getElementById('modalUbicaciones')).show();
+    await cargarListaUbicaciones(id);
+}
+
+// Preview del código
+['ubZona','ubPasillo','ubEstante','ubNivel','ubPosicion'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', () => {
+        const vals = ['ubZona','ubPasillo','ubEstante','ubNivel','ubPosicion']
+            .map(i => document.getElementById(i)?.value?.trim().toUpperCase())
+            .filter(Boolean);
+        document.getElementById('ubCodigoPreview').textContent = vals.join('-') || '—';
+    });
+});
+
+async function cargarListaUbicaciones(id) {
+    const r = await fetch(`/Bodegas/Ubicaciones?bodegaId=${id}`);
+    const lista = await r.json();
+    document.getElementById('listaUbicaciones').innerHTML = lista.length
+        ? `<div style="margin-top:10px;font-size:.8125rem;font-weight:700;color:var(--color-text-muted);margin-bottom:6px">${lista.length} UBICACIÓN(ES)</div>
+           <div style="max-height:300px;overflow-y:auto;border:1px solid var(--color-border);border-radius:2px">
+               ${lista.map(u=>`<div class="ub-item">
+                   <span class="ub-code">${u.codigoCompleto}</span>
+                   <span style="color:var(--color-text-muted);flex:1">${u.zona}${u.pasillo?' · P'+u.pasillo:''}${u.estante?' · Est.'+u.estante:''}${u.nivel?' · Niv.'+u.nivel:''}${u.posicion?' · Pos.'+u.posicion:''}</span>
+                   <span style="font-size:.75rem;color:${u.productos>0?'#0891b2':'#9ca3af'}">${u.productos} prod.</span>
+                   <button class="btn-icon-app" style="width:26px;height:26px" onclick="eliminarUbicacion(${u.id},this)" ${u.productos>0?'disabled title="Con stock"':''}>
+                       <i class="bi bi-trash" style="color:#dc2626;font-size:.75rem"></i>
+                   </button>
+               </div>`).join('')}
+           </div>`
+        : '<div class="empty-state" style="padding:20px"><i class="bi bi-map"></i><p>Sin ubicaciones creadas.</p></div>';
+}
+
+async function guardarUbicacion() {
+    const dto = {
+        BodegaId : parseInt(document.getElementById('ubBodegaId').value),
+        Zona     : document.getElementById('ubZona').value,
+        Pasillo  : document.getElementById('ubPasillo').value || null,
+        Estante  : document.getElementById('ubEstante').value || null,
+        Nivel    : document.getElementById('ubNivel').value || null,
+        Posicion : document.getElementById('ubPosicion').value || null
+    };
+    if (!dto.Zona) { showToast('La zona es obligatoria.','warning'); return; }
+    const r = await post('/Bodegas/CrearUbicacion', dto);
+    if (r.ok) {
+        showToast(r.msg,'success');
+        ['ubZona','ubPasillo','ubEstante','ubNivel','ubPosicion'].forEach(i=>{ const el=document.getElementById(i); if(el)el.value=''; });
+        document.getElementById('ubCodigoPreview').textContent='—';
+        await cargarListaUbicaciones(dto.BodegaId);
+    } else showToast(r.msg,'danger');
+}
+
+async function eliminarUbicacion(id, btn) {
+    showConfirm({ title:'¿Eliminar ubicación?', msg:'La ubicación quedará inactiva.', type:'danger', btnText:'Eliminar',
+        onConfirm: async () => {
+            const r = await post('/Bodegas/EliminarUbicacion',{Id:id});
+            if (r.ok) { btn.closest('.ub-item').remove(); showToast(r.msg,'success'); }
+            else showToast(r.msg,'danger');
+        }
+    });
+}
+
+// ── INVENTARIO FÍSICO ──────────────────────────────────────
+async function abrirInventarioFisico(id, nombre) {
+    document.getElementById('invBodegaId').value = id;
+    document.getElementById('invNombre').textContent = nombre;
+    document.getElementById('invActualId').value = '0';
+    new bootstrap.Modal(document.getElementById('modalInventario')).show();
+    await cargarHistorialInventario(id);
+}
+
+async function cargarHistorialInventario(id) {
+    const r = await fetch(`/Bodegas/InventariosFisicos?bodegaId=${id}`);
+    const lista = await r.json();
+    document.getElementById('historialInv').innerHTML = lista.length
+        ? `<table class="inner-table">
+            <thead><tr><th>Fecha inicio</th><th>Estado</th><th>Productos</th><th>Con dif.</th><th>Cierre</th><th>Aprobado por</th><th style="width:100px;text-align:center">Acción</th></tr></thead>
+            <tbody>
+                ${lista.map(inv=>`<tr>
+                    <td>${inv.fechaInicio}</td>
+                    <td><span class="inv-estado inv-${inv.estado}">${inv.estado.replace(/_/g,' ')}</span></td>
+                    <td>${inv.totalProductos}</td>
+                    <td style="${inv.conDiferencias>0?'color:#dc2626;font-weight:700':''}">${inv.conDiferencias}</td>
+                    <td>${inv.fechaCierre??'—'}</td>
+                    <td style="font-size:.8125rem">${inv.aprobadoPor??'—'}</td>
+                    <td style="text-align:center">
+                        ${inv.estado==='EN_PROCESO'||inv.estado==='BORRADOR'
+                            ? `<button class="btn-secondary-app" style="padding:4px 10px;font-size:.75rem" onclick="abrirConteoActivo(${inv.id})"><i class="bi bi-pencil"></i> Contar</button>`
+                            : inv.estado==='PENDIENTE_APROBACION'
+                                ? `<button class="btn-primary-app" style="padding:4px 10px;font-size:.75rem" onclick="aprobarInventario(${inv.id})"><i class="bi bi-check-circle"></i> Aprobar</button>`
+                                : '—'}
+                    </td>
+                </tr>`).join('')}
+            </tbody>
+           </table>`
+        : '<div class="empty-state"><i class="bi bi-clipboard-data"></i><p>Sin inventarios físicos anteriores.</p></div>';
+}
+
+async function iniciarInventarioFisico() {
+    const id = parseInt(document.getElementById('invBodegaId').value);
+    showConfirm({
+        title: 'Iniciar inventario físico',
+        msg: 'Se creará un nuevo inventario físico. Todos los productos de esta bodega serán incluidos para conteo.',
+        type: 'warning', btnText: 'Iniciar',
+        onConfirm: async () => {
+            const r = await post('/Bodegas/IniciarInventarioFisico', { BodegaId: id });
+            if (r.ok) {
+                showToast(r.msg,'success');
+                document.getElementById('invActualId').value = r.id;
+                await cargarHistorialInventario(id);
+                await abrirConteoActivo(r.id);
+            } else showToast(r.msg,'danger');
+        }
+    });
+}
+
+async function abrirConteoActivo(invId) {
+    document.getElementById('invActualId').value = invId;
+    // Cambiar a tab de conteo
+    document.querySelectorAll('#modalInventario .modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('tabInv-conteo').classList.add('active');
+    document.querySelectorAll('#modalInventario .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===1));
+
+    const r = await fetch(`/Bodegas/DetalleInventarioFisico?inventarioId=${invId}&mostrarSistema=false`);
+    conteoData = await r.json();
+    renderizarConteo();
+}
+
+function renderizarConteo(filtro='') {
+    const datos = filtro
+        ? conteoData.filter(d=>d.nombre.toLowerCase().includes(filtro.toLowerCase())||d.codigo.includes(filtro))
+        : conteoData;
+
+    document.getElementById('bodyConteo').innerHTML = datos.map(d=>`
+        <tr id="conteoRow-${d.id}">
+            <td>
+                <div style="font-weight:600;font-size:.875rem">${d.nombre}</div>
+                <div style="font-family:monospace;font-size:.75rem;color:#9ca3af">${d.codigo} · ${d.um}</div>
+            </td>
+            <td style="text-align:center">
+                <span id="sistema-${d.id}" style="font-size:.875rem;font-weight:700;color:#9ca3af">
+                    ${mostrarSistema && d.cantidadSistema !== null ? d.cantidadSistema.toFixed(2) : '—'}
+                </span>
+            </td>
+            <td style="text-align:center">
+                ${d.cantidadConteo1 !== null
+                    ? `<span style="font-weight:600">${d.cantidadConteo1.toFixed(2)}</span>`
+                    : `<div style="display:flex;gap:4px;justify-content:center">
+                        <input type="number" step="0.01" class="input-app" id="c1-${d.id}" placeholder="0"
+                               style="width:65px;font-size:.8125rem;padding:4px 6px;text-align:center"/>
+                        <button class="btn-icon-app" style="width:28px;height:28px" onclick="guardarConteo(${d.id},1)">
+                            <i class="bi bi-check-lg" style="color:#16a34a;font-size:.875rem"></i>
+                        </button>
+                       </div>`}
+            </td>
+            <td style="text-align:center">
+                ${d.cantidadConteo1 === null ? '<span style="color:#d1d5db">—</span>' :
+                  d.cantidadConteo2 !== null
+                    ? `<span style="font-weight:600;color:${Math.abs(d.cantidadConteo1-d.cantidadConteo2)>0.01?'#dc2626':'inherit'}">${d.cantidadConteo2.toFixed(2)}</span>`
+                    : `<div style="display:flex;gap:4px;justify-content:center">
+                        <input type="number" step="0.01" class="input-app" id="c2-${d.id}" placeholder="0"
+                               style="width:65px;font-size:.8125rem;padding:4px 6px;text-align:center"/>
+                        <button class="btn-icon-app" style="width:28px;height:28px" onclick="guardarConteo(${d.id},2)">
+                            <i class="bi bi-check-lg" style="color:#16a34a;font-size:.875rem"></i>
+                        </button>
+                       </div>`}
+            </td>
+            <td style="text-align:center">
+                ${d.cantidadConteo1 !== null && d.cantidadConteo2 !== null && Math.abs(d.cantidadConteo1 - d.cantidadConteo2) > 0.01 && d.cantidadConteo3 === null
+                    ? `<div style="display:flex;gap:4px;justify-content:center">
+                        <input type="number" step="0.01" class="input-app" id="c3-${d.id}" placeholder="0"
+                               style="width:65px;font-size:.8125rem;padding:4px 6px;text-align:center;border-color:#d97706"/>
+                        <button class="btn-icon-app" style="width:28px;height:28px;border-color:#d97706" onclick="guardarConteo(${d.id},3)">
+                            <i class="bi bi-check-lg" style="color:#d97706;font-size:.875rem"></i>
+                        </button>
+                       </div>`
+                    : d.cantidadConteo3 !== null
+                        ? `<span style="font-weight:600">${d.cantidadConteo3.toFixed(2)}</span>`
+                        : '<span style="color:#d1d5db">—</span>'}
+            </td>
+            <td style="text-align:center">
+                <span id="final-${d.id}" style="font-weight:700;font-size:.875rem">
+                    ${d.cantidadFinal !== null ? d.cantidadFinal.toFixed(2) : '—'}
+                </span>
+            </td>
+            <td style="text-align:center">
+                <span id="diff-${d.id}" style="font-weight:700;font-size:.875rem;color:${
+                    d.diferencia === null ? '#9ca3af' :
+                    d.diferencia > 0 ? '#16a34a' :
+                    d.diferencia < 0 ? '#dc2626' : '#9ca3af'
+                }">
+                    ${d.diferencia !== null ? (d.diferencia > 0 ? '+' : '') + d.diferencia.toFixed(2) : '—'}
+                </span>
+            </td>
+        </tr>`).join('');
+}
+
+async function guardarConteo(detalleId, numero) {
+    const input = document.getElementById(`c${numero}-${detalleId}`);
+    const obs   = '';
+    const cant  = parseFloat(input?.value) || 0;
+    const r = await post('/Bodegas/RegistrarConteo', { DetalleId: detalleId, NumeroConteo: numero, Cantidad: cant, Observacion: obs });
+    if (r.ok) {
+        // Actualizar local
+        const d = conteoData.find(x=>x.id===detalleId);
+        if (d) {
+            if (numero===1) d.cantidadConteo1 = cant;
+            else if (numero===2) d.cantidadConteo2 = cant;
+            else d.cantidadConteo3 = cant;
+            d.cantidadFinal = r.cantidadFinal;
+            d.diferencia    = r.diferencia;
+        }
+        if (r.requiereTerceroConteo) showToast('⚠ Diferencia detectada — se requiere un tercer conteo.','warning');
+        else showToast('Conteo guardado.','success');
+        renderizarConteo(document.getElementById('conteoQ')?.value || '');
+    } else showToast(r.msg,'danger');
+}
+
+function filtrarConteo() {
+    renderizarConteo(document.getElementById('conteoQ').value);
+}
+
+function toggleSistema() {
+    mostrarSistema = !mostrarSistema;
+    document.getElementById('iconoSistema').className = mostrarSistema ? 'bi bi-eye-slash' : 'bi bi-eye';
+    renderizarConteo(document.getElementById('conteoQ')?.value||'');
+}
+
+async function enviarAprobacionInv() {
+    const id = parseInt(document.getElementById('invActualId').value);
+    if (!id) { showToast('No hay inventario activo.','warning'); return; }
+    showConfirm({ title:'Enviar a aprobación', msg:'Se enviará el inventario al gerente para revisión y aprobación de ajustes.', type:'warning', btnText:'Enviar',
+        onConfirm: async () => {
+            const r = await post('/Bodegas/CerrarInventarioFisico',{Id:id});
+            if(r.ok){showToast(r.msg,'success');await cargarHistorialInventario(parseInt(document.getElementById('invBodegaId').value));}
+        }
+    });
+}
+
+async function aprobarInventario(id) {
+    showConfirm({ title:'Aprobar y aplicar ajustes', msg:'Se aplicarán todos los ajustes de inventario. Esta acción no se puede deshacer.', type:'danger', btnText:'Aprobar y aplicar',
+        onConfirm: async () => {
+            const r = await post('/Bodegas/AprobarInventarioFisico',{InventarioId:id});
+            if(r.ok){showToast(r.msg,'success');await cargarHistorialInventario(parseInt(document.getElementById('invBodegaId').value));}
+            else showToast(r.msg,'danger');
+        }
+    });
+}
+</script>
+}

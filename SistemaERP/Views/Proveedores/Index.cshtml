@@ -1,0 +1,586 @@
+﻿@{
+    ViewData["Title"] = "Proveedores";
+    ViewData["Breadcrumb"] = "Compras";
+    var proveedores = (List<SistemaERP.Models.Proveedor>)ViewBag.Proveedores;
+    var kpis        = ViewBag.Kpis;
+    int total       = ViewBag.Total;
+    int page        = ViewBag.Page;
+    int pageSize    = ViewBag.PageSize;
+    int totalPages = (int)Math.Ceiling((double)total / pageSize);
+    string qs = $"q={ViewBag.Q}&estado={ViewBag.Estado}&regimen={ViewBag.Regimen}";
+}
+
+<style>
+.cal-star { color: #d97706; font-size: .875rem; }
+.cal-empty{ color: #d1d5db; font-size: .875rem; }
+.homol-badge { font-size:.6875rem;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:uppercase; }
+.hom-APROBADO  { background:#f0fdf4;color:#16a34a; }
+.hom-PENDIENTE { background:#fffbeb;color:#d97706; }
+.hom-SUSPENDIDO{ background:#fef2f2;color:#dc2626; }
+.prov-shell { width:100%; }
+.prov-main-card { overflow:hidden; }
+.prov-main-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:18px 20px 8px; }
+.prov-kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:0 20px 14px; }
+.prov-kpi-grid .stat-card { padding:8px 16px; min-height:0; gap:1px; }
+.prov-filters { padding:0 20px 16px; }
+.prov-table-wrap { border-top:1px solid var(--color-border-light); }
+@@media (max-width: 1100px) {
+    .prov-kpi-grid { grid-template-columns:repeat(2,1fr); }
+}
+@@media (max-width: 700px) {
+    .prov-main-header { flex-direction:column; align-items:stretch; }
+    .prov-kpi-grid { grid-template-columns:1fr; }
+}
+.modal-tabs { display:flex;gap:0;border-bottom:1px solid var(--color-border);margin:0 -20px 20px;padding:0 20px;overflow-x:auto; }
+.modal-tab { padding:9px 14px;font-size:.8125rem;font-weight:500;color:var(--color-text-secondary);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap; }
+.modal-tab.active { color:#0e7490;border-bottom-color:#0e7490;font-weight:600; }
+.modal-tab-panel { display:none; }
+.modal-tab-panel.active { display:block; }
+.form-section { border:1px solid var(--color-border-light);border-radius:2px;padding:14px 16px;margin-bottom:14px; }
+.form-section-title { font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:12px; }
+.form-grid-2 { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
+.form-grid-3 { display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px; }
+.form-grid-4 { display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px; }
+.check-toggle { display:flex;align-items:center;gap:8px;font-size:.8125rem;font-weight:500;cursor:pointer;user-select:none; }
+.check-toggle input { width:15px;height:15px;accent-color:#0e7490; }
+.inner-table { width:100%;border-collapse:collapse;font-size:.8125rem; }
+.inner-table th { background:var(--color-border-light);padding:7px 10px;font-size:.6875rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);border-bottom:1px solid var(--color-border); }
+.inner-table td { padding:8px 10px;border-bottom:1px solid var(--color-border-light);vertical-align:middle; }
+.inner-table tr:last-child td { border-bottom:none; }
+.star-input { display:flex;gap:4px; }
+.star-btn { background:none;border:none;font-size:1.25rem;cursor:pointer;color:#d1d5db;transition:color .1s;padding:0; }
+.star-btn.activa, .star-btn:hover { color:#d97706; }
+.page-btn { width:30px;height:30px;border:1px solid var(--color-border);border-radius:2px;background:#fff;font-size:.8125rem;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-primary);text-decoration:none;transition:var(--transition); }
+.page-btn:hover,.page-btn.active { background:#0e7490;color:#fff;border-color:#0e7490; }
+</style>
+
+<div class="prov-shell">
+<div class="card prov-main-card">
+    <div class="prov-main-header">
+        <div>
+            <h1 class="page-title">Gestión de Proveedores</h1>
+        </div>
+        <div class="page-actions">
+            <button class="btn-primary-app" onclick="abrirCrear()">
+                <i class="bi bi-plus-lg"></i> Nuevo Proveedor
+            </button>
+        </div>
+    </div>
+
+    <div class="prov-kpi-grid">
+        <div class="stat-card" style="border-left:3px solid #0e7490">
+            <div class="stat-label">Total activos</div>
+            <div class="stat-value">@kpis.total</div>
+        </div>
+        <div class="stat-card" style="border-left:3px solid #d97706">
+            <div class="stat-label">Pend. homologación</div>
+            <div class="stat-value">@kpis.pendAprobacion</div>
+        </div>
+        <div class="stat-card" style="border-left:3px solid #dc2626">
+            <div class="stat-label">Calificación baja</div>
+            <div class="stat-value">@kpis.calBaja</div>
+            <div class="stat-sub">Menos de 3 estrellas</div>
+        </div>
+        <div class="stat-card" style="border-left:3px solid #7c3aed">
+            <div class="stat-label">Proveedores extranjeros</div>
+            <div class="stat-value">@kpis.extranjeros</div>
+        </div>
+    </div>
+
+    <div class="prov-filters">
+        <form method="get" style="padding:12px 16px;border:1px solid var(--color-border);border-radius:2px;background:#fff">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <div style="position:relative;flex:1;min-width:200px">
+                    <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                    <input class="input-app" style="padding-left:32px" name="q" value="@ViewBag.Q" placeholder="Nombre, NIT..." />
+                </div>
+                <select class="input-app" name="regimen" onchange="this.form.submit()" style="width:170px">
+                    <option value="">Régimen: Todos</option>
+                    <option value="GENERAL" selected="@(ViewBag.Regimen=="GENERAL")">General</option>
+                    <option value="PEQUEÑO" selected="@(ViewBag.Regimen=="PEQUEÑO")">Pequeño contrib.</option>
+                </select>
+                <select class="input-app" name="estado" onchange="this.form.submit()" style="width:130px">
+                    <option value="">Estado: Todos</option>
+                    <option value="activo"   selected="@(ViewBag.Estado=="activo")">Activo</option>
+                    <option value="inactivo" selected="@(ViewBag.Estado=="inactivo")">Inactivo</option>
+                </select>
+                <button type="submit" class="btn-primary-app"><i class="bi bi-funnel"></i> Filtrar</button>
+                <a href="/Proveedores" class="btn-secondary-app"><i class="bi bi-x"></i> Limpiar</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-wrap prov-table-wrap">
+        @if (!proveedores.Any())
+        {
+            <div class="empty-state"><i class="bi bi-building"></i><p>Sin proveedores registrados.</p>
+                <button class="btn-primary-app" onclick="abrirCrear()" style="margin-top:12px"><i class="bi bi-plus-lg"></i> Crear proveedor</button>
+            </div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Proveedor</th>
+                        <th>NIT</th>
+                        <th>Régimen</th>
+                        <th>País / Moneda</th>
+                        <th style="text-align:center">Calificación</th>
+                        <th style="text-align:center">Homologación</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center;width:130px">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in proveedores)
+                    {
+                        <tr id="rowProv-@p.Id">
+                            <td>
+                                <div style="font-weight:600;font-size:.875rem">@p.NombreComercial</div>
+                                <div style="font-size:.75rem;color:var(--color-text-muted)">@p.RazonSocial</div>
+                                @if (p.EsExtranjero)
+                                { <span style="font-size:.6875rem;background:#f5f3ff;color:#6d28d9;padding:1px 6px;border-radius:10px;font-weight:600">Extranjero</span> }
+                            </td>
+                            <td style="font-family:monospace;font-size:.8125rem">@p.NIT</td>
+                            <td>
+                                <span class="regimen-tag @(p.RegimenFiscal=="GENERAL"?"reg-GENERAL":p.RegimenFiscal=="PEQUEÑO"?"reg-PEQUEÑO":"reg-EXENTO")">
+                                    @p.RegimenFiscal
+                                </span>
+                            </td>
+                            <td>
+                                <div style="font-size:.8125rem">@(p.Pais ?? "GT")</div>
+                                @if (p.Moneda != "GTQ")
+                                { <span style="font-size:.75rem;font-weight:600;color:#6d28d9">@p.Moneda</span> }
+                            </td>
+                            <td style="text-align:center">
+                                @if (p.CalificacionPromedio > 0)
+                                {
+                                    for (int s = 1; s <= 5; s++)
+                                    {
+                                        <i class="bi bi-star-fill @(s <= p.CalificacionPromedio ? "cal-star" : "cal-empty")"></i>
+                                    }
+                                    <div style="font-size:.75rem;color:var(--color-text-muted)">@p.CalificacionPromedio.ToString("F1")</div>
+                                }
+                                else
+                                { <span style="font-size:.75rem;color:var(--color-text-muted)">Sin evaluar</span> }
+                            </td>
+                            <td style="text-align:center">
+                                <span class="homol-badge hom-@p.EstadoHomologacion">@p.EstadoHomologacion</span>
+                            </td>
+                            <td style="text-align:center">
+                                @if (p.Activo)
+                                { <span class="badge-status badge-success">Activo</span> }
+                                else
+                                { <span class="badge-status badge-neutral">Inactivo</span> }
+                            </td>
+                            <td style="text-align:center">
+                                <div style="display:flex;gap:4px;justify-content:center">
+                                    <button class="btn-icon-app" title="Editar" onclick="abrirEditar(@p.Id)">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn-icon-app" title="Evaluar proveedor" onclick="abrirEvaluar(@p.Id,'@p.NombreComercial.Replace("'","\\'")')">
+                                        <i class="bi bi-star"></i>
+                                    </button>
+                                    @if (p.EstadoHomologacion == "PENDIENTE")
+                                    {
+                                        <button class="btn-icon-app" title="Homologar" onclick="abrirHomologar(@p.Id,'@p.NombreComercial.Replace("'","\\'")')">
+                                            <i class="bi bi-shield-check" style="color:#16a34a"></i>
+                                        </button>
+                                    }
+                                    <button class="btn-icon-app" title="@(p.Activo?"Desactivar":"Activar")"
+                                            onclick="toggleProv(@p.Id,@p.Activo.ToString().ToLower())">
+                                        <i class="bi bi-toggle-@(p.Activo?"on text-success":"off")"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--color-border);font-size:.8125rem;color:var(--color-text-muted)">
+                <span>Mostrando @((page-1)*pageSize+1)–@(Math.Min(page*pageSize,total)) de @total</span>
+                <div style="display:flex;gap:4px">
+                    @if (page>1) { <a class="page-btn" href="?page=@(page-1)&@qs"><i class="bi bi-chevron-left"></i></a> }
+                    @for (int i=Math.Max(1,page-2); i<=Math.Min(totalPages,page+2); i++)
+                    { <a class="page-btn @(i==page?"active":"")" href="?page=@i&@qs">@i</a> }
+                    @if (page<totalPages) { <a class="page-btn" href="?page=@(page+1)&@qs"><i class="bi bi-chevron-right"></i></a> }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+</div>
+
+<!-- MODAL CREAR / EDITAR PROVEEDOR -->
+<div class="modal fade" id="modalProv" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="provModalTitle"><i class="bi bi-building me-2" style="color:#0e7490"></i>Nuevo Proveedor</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="pId" value="0"/>
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabP-datos')">Datos generales</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabP-fiscal')">Fiscal / Comercial</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabP-condiciones')">Condiciones</button>
+                </div>
+
+                <!-- Datos -->
+                <div class="modal-tab-panel active" id="tabP-datos">
+                    <div class="form-section">
+                        <div class="form-section-title">Identificación</div>
+                        <div class="form-grid-3">
+                            <div><label class="lbl">NIT *</label><input class="input-app" id="pNIT" /></div>
+                            <div><label class="lbl">Nombre comercial *</label><input class="input-app" id="pNombreComercial" /></div>
+                            <div><label class="lbl">Razón social *</label><input class="input-app" id="pRazonSocial" /></div>
+                        </div>
+                        <div class="form-grid-3" style="margin-top:10px">
+                            <div><label class="lbl">Teléfono</label><input class="input-app" id="pTelefono" /></div>
+                            <div><label class="lbl">Email general</label><input class="input-app" id="pEmail" type="email" /></div>
+                            <div><label class="lbl">Email para órdenes de compra</label><input class="input-app" id="pEmailOrdenes" type="email" /></div>
+                        </div>
+                        <div style="margin-top:10px">
+                            <label class="lbl">Dirección</label>
+                            <input class="input-app" id="pDireccion" />
+                        </div>
+                        <div class="form-grid-2" style="margin-top:10px">
+                            <div>
+                                <label class="lbl">País</label>
+                                <input class="input-app" id="pPais" value="GT" />
+                            </div>
+                            <div>
+                                <label class="check-toggle" style="margin-top:22px">
+                                    <input type="checkbox" id="pEsExtranjero" onchange="toggleExtranjero()">
+                                    Proveedor del exterior (importación)
+                                </label>
+                            </div>
+                        </div>
+                        <div id="bloqMoneda" style="display:none;margin-top:10px">
+                            <label class="lbl">Moneda de transacción</label>
+                            <select class="input-app" id="pMoneda" style="max-width:180px">
+                                <option value="USD">USD — Dólar</option>
+                                <option value="EUR">EUR — Euro</option>
+                                <option value="GTQ">GTQ — Quetzal</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fiscal -->
+                <div class="modal-tab-panel" id="tabP-fiscal">
+                    <div class="form-section">
+                        <div class="form-section-title">Régimen fiscal</div>
+                        <div class="form-grid-2">
+                            <div>
+                                <label class="lbl">Régimen tributario *</label>
+                                <select class="input-app" id="pRegimen">
+                                    <option value="GENERAL">General (IVA 12%)</option>
+                                    <option value="PEQUEÑO">Pequeño contribuyente (5% IVA ret.)</option>
+                                    <option value="EXENTO">Exento</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="alert-app info" style="margin-top:12px">
+                            <i class="bi bi-info-circle-fill"></i>
+                            <div>Si el proveedor es <strong>pequeño contribuyente</strong>, el sistema calculará automáticamente la retención del 5% de IVA en cada compra.</div>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Crédito</div>
+                        <div class="form-grid-2">
+                            <div><label class="lbl">Días de crédito</label><input class="input-app" id="pDiasCredito" type="number" value="30" /></div>
+                            <div>
+                                <label class="lbl">Límite de crédito (Q)</label>
+                                <div style="position:relative"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                                    <input class="input-app" id="pLimiteCredito" type="number" value="0" style="padding-left:26px" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Condiciones comerciales -->
+                <div class="modal-tab-panel" id="tabP-condiciones">
+                    <div class="form-section">
+                        <div class="form-section-title">Descuentos y bonificaciones</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">% Descuento por volumen</label>
+                                <div style="position:relative"><span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">%</span>
+                                    <input class="input-app" id="pPctVolumen" type="number" step="0.01" value="0" style="padding-right:28px" />
+                                </div>
+                            </div>
+                            <div>
+                                <label class="lbl">% Descuento pronto pago</label>
+                                <div style="position:relative"><span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">%</span>
+                                    <input class="input-app" id="pPctProntoPago" type="number" step="0.01" value="0" style="padding-right:28px" />
+                                </div>
+                            </div>
+                            <div>
+                                <label class="lbl">Días para pronto pago</label>
+                                <input class="input-app" id="pDiasProntoPago" type="number" value="10" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Políticas</div>
+                        <div>
+                            <label class="lbl">Política de devoluciones</label>
+                            <textarea class="input-app" id="pPoliticaDev" rows="3"
+                                      placeholder="Describe las condiciones de devolución con este proveedor..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarProveedor()">
+                    <i class="bi bi-floppy"></i> <span id="provBtnTxt">Crear Proveedor</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EVALUAR -->
+<div class="modal fade" id="modalEvaluar" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-star me-2" style="color:#d97706"></i>Evaluar — <span id="evNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="evProveedorId"/>
+                <div class="alert-app info" style="margin-bottom:14px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>Califica al proveedor del 1 al 5 en cada categoría. Esta evaluación impacta su calificación general y el comparativo de cotizaciones.</div>
+                </div>
+                @foreach (var (label, inputId) in new[]{ ("Tiempo de entrega","evEntrega"),("Calidad del producto","evCalidad"),("Completitud del pedido","evCompletitud") })
+                {
+                    <div style="margin-bottom:16px">
+                        <label class="lbl">@label</label>
+                        <div class="star-input" id="stars-@inputId">
+                            @for (int s = 1; s <= 5; s++)
+                            {
+                                <button type="button" class="star-btn" data-val="@s" data-group="@inputId" onclick="selStar(this,'@inputId')">
+                                    <i class="bi bi-star-fill"></i>
+                                </button>
+                            }
+                        </div>
+                        <input type="hidden" id="@inputId" value="0"/>
+                    </div>
+                }
+                <div>
+                    <label class="lbl">Comentarios (opcional)</label>
+                    <textarea class="input-app" id="evComentarios" rows="2" placeholder="Observaciones adicionales..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarEvaluacion()">
+                    <i class="bi bi-floppy"></i> Registrar evaluación
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL HOMOLOGAR -->
+<div class="modal fade" id="modalHomologar" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-shield-check me-2" style="color:#0e7490"></i>Homologación — <span id="homNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="homProvId"/>
+                <div class="alert-app info" style="margin-bottom:14px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>La homologación aprueba formalmente al proveedor para operar. Solo proveedores homologados aparecen en el comparativo de cotizaciones.</div>
+                </div>
+                <div>
+                    <label class="lbl">Resultado de la revisión</label>
+                    <select class="input-app" id="homResultado">
+                        <option value="true">Aprobar — proveedor homologado</option>
+                        <option value="false">Suspender — no cumple requisitos</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarHomologacion()">
+                    <i class="bi bi-shield-check"></i> Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+async function post(url, d) {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+    return r.json();
+}
+function switchTab(e, id) {
+    const w = e.target.closest('.modal-body');
+    w.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('active'));
+    w.querySelectorAll('.modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById(id)?.classList.add('active');
+}
+function toggleExtranjero() {
+    document.getElementById('bloqMoneda').style.display = document.getElementById('pEsExtranjero').checked ? 'block':'none';
+}
+function limpiarForm() {
+    ['pId','pNIT','pNombreComercial','pRazonSocial','pTelefono','pEmail','pEmailOrdenes','pDireccion','pPoliticaDev'].forEach(id=>{ const el=document.getElementById(id); if(el)el.value=id==='pId'?'0':''; });
+    document.getElementById('pPais').value='GT';
+    document.getElementById('pRegimen').value='GENERAL';
+    document.getElementById('pDiasCredito').value='30';
+    document.getElementById('pLimiteCredito').value='0';
+    document.getElementById('pPctVolumen').value='0';
+    document.getElementById('pPctProntoPago').value='0';
+    document.getElementById('pDiasProntoPago').value='10';
+    document.getElementById('pEsExtranjero').checked=false;
+    document.getElementById('bloqMoneda').style.display='none';
+}
+function abrirCrear() {
+    limpiarForm();
+    document.getElementById('provModalTitle').innerHTML='<i class="bi bi-building me-2" style="color:#0e7490"></i>Nuevo Proveedor';
+    document.getElementById('provBtnTxt').textContent='Crear Proveedor';
+    document.querySelectorAll('#modalProv .modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('tabP-datos').classList.add('active');
+    document.querySelectorAll('#modalProv .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+    new bootstrap.Modal(document.getElementById('modalProv')).show();
+}
+async function abrirEditar(id) {
+    const r = await (await fetch(`/Proveedores/Detalle?id=${id}`)).json();
+    document.getElementById('pId').value=r.id;
+    document.getElementById('pNIT').value=r.nIT;
+    document.getElementById('pNombreComercial').value=r.nombreComercial;
+    document.getElementById('pRazonSocial').value=r.razonSocial;
+    document.getElementById('pTelefono').value=r.telefono??'';
+    document.getElementById('pEmail').value=r.email??'';
+    document.getElementById('pEmailOrdenes').value=r.emailOrdenes??'';
+    document.getElementById('pDireccion').value=r.direccion??'';
+    document.getElementById('pPais').value=r.pais??'GT';
+    document.getElementById('pEsExtranjero').checked=r.esExtranjero;
+    document.getElementById('pMoneda').value=r.moneda??'GTQ';
+    document.getElementById('pRegimen').value=r.regimenFiscal;
+    document.getElementById('pDiasCredito').value=r.diasCredito;
+    document.getElementById('pLimiteCredito').value=r.limiteCredito;
+    document.getElementById('pPctVolumen').value=r.porcentajeDescuentoVolumen;
+    document.getElementById('pPctProntoPago').value=r.porcentajeDescuentoProntoPago;
+    document.getElementById('pDiasProntoPago').value=r.diasDescuentoProntoPago;
+    document.getElementById('pPoliticaDev').value=r.politicaDevoluciones??'';
+    toggleExtranjero();
+    document.getElementById('provModalTitle').innerHTML='<i class="bi bi-pencil-square me-2" style="color:#0e7490"></i>Editar — ' + r.nombreComercial;
+    document.getElementById('provBtnTxt').textContent='Guardar cambios';
+    document.querySelectorAll('#modalProv .modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('tabP-datos').classList.add('active');
+    document.querySelectorAll('#modalProv .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+    new bootstrap.Modal(document.getElementById('modalProv')).show();
+}
+async function guardarProveedor() {
+    const id = parseInt(document.getElementById('pId').value);
+    const dto = {
+        Id: id, NIT: document.getElementById('pNIT').value,
+        NombreComercial: document.getElementById('pNombreComercial').value,
+        RazonSocial: document.getElementById('pRazonSocial').value,
+        TipoPersona: 'JURIDICA',
+        Direccion: document.getElementById('pDireccion').value,
+        Pais: document.getElementById('pPais').value,
+        Telefono: document.getElementById('pTelefono').value,
+        Email: document.getElementById('pEmail').value,
+        EmailOrdenes: document.getElementById('pEmailOrdenes').value,
+        RegimenFiscal: document.getElementById('pRegimen').value,
+        EsExtranjero: document.getElementById('pEsExtranjero').checked,
+        Moneda: document.getElementById('pMoneda').value,
+        DiasCredito: parseInt(document.getElementById('pDiasCredito').value)||30,
+        LimiteCredito: parseFloat(document.getElementById('pLimiteCredito').value)||0,
+        PctDescuentoVolumen: parseFloat(document.getElementById('pPctVolumen').value)||0,
+        PctDescuentoProntoPago: parseFloat(document.getElementById('pPctProntoPago').value)||0,
+        DiasDescuentoProntoPago: parseInt(document.getElementById('pDiasProntoPago').value)||10,
+        PoliticaDevoluciones: document.getElementById('pPoliticaDev').value
+    };
+    if (!dto.NIT || !dto.NombreComercial) { showToast('NIT y nombre son obligatorios.','warning'); return; }
+    const url = id > 0 ? '/Proveedores/Editar' : '/Proveedores/Crear';
+    const r = await post(url, dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalProv'))?.hide();
+        showToast(r.msg,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+
+// ── Evaluación ────────────────────────────────────────────
+function abrirEvaluar(id, nombre) {
+    document.getElementById('evProveedorId').value=id;
+    document.getElementById('evNombre').textContent=nombre;
+    ['evEntrega','evCalidad','evCompletitud'].forEach(g=>{
+        document.getElementById(g).value='0';
+        document.querySelectorAll(`#stars-${g} .star-btn`).forEach(b=>b.classList.remove('activa'));
+    });
+    document.getElementById('evComentarios').value='';
+    new bootstrap.Modal(document.getElementById('modalEvaluar')).show();
+}
+function selStar(btn, group) {
+    const val = parseInt(btn.dataset.val);
+    document.getElementById(group).value = val;
+    document.querySelectorAll(`#stars-${group} .star-btn`).forEach(b => {
+        b.classList.toggle('activa', parseInt(b.dataset.val) <= val);
+    });
+}
+async function guardarEvaluacion() {
+    const dto = {
+        ProveedorId: parseInt(document.getElementById('evProveedorId').value),
+        CalificacionEntrega: parseFloat(document.getElementById('evEntrega').value)||0,
+        CalificacionCalidad: parseFloat(document.getElementById('evCalidad').value)||0,
+        CalificacionCompletitud: parseFloat(document.getElementById('evCompletitud').value)||0,
+        Comentarios: document.getElementById('evComentarios').value
+    };
+    if (dto.CalificacionEntrega===0||dto.CalificacionCalidad===0||dto.CalificacionCompletitud===0) {
+        showToast('Selecciona una calificación en cada categoría.','warning'); return;
+    }
+    const r = await post('/Proveedores/Evaluar', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalEvaluar'))?.hide();
+        showToast(`Evaluación registrada. Calificación general: ${r.calificacion.toFixed(1)}/5`,'success');
+        setTimeout(()=>location.reload(),900);
+    } else showToast(r.msg,'danger');
+}
+
+// ── Homologación ──────────────────────────────────────────
+function abrirHomologar(id, nombre) {
+    document.getElementById('homProvId').value=id;
+    document.getElementById('homNombre').textContent=nombre;
+    new bootstrap.Modal(document.getElementById('modalHomologar')).show();
+}
+async function guardarHomologacion() {
+    const dto = {
+        ProveedorId: parseInt(document.getElementById('homProvId').value),
+        Aprobado: document.getElementById('homResultado').value === 'true'
+    };
+    const r = await post('/Proveedores/Homologar', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalHomologar'))?.hide();
+        showToast(r.msg,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+async function toggleProv(id, activo) {
+    showConfirm({ title: activo?'¿Desactivar proveedor?':'¿Activar proveedor?', msg: activo?'No aparecerá en órdenes de compra.':'Volverá a estar disponible.', type:'warning', btnText: activo?'Desactivar':'Activar',
+        onConfirm: async () => { const r = await post('/Proveedores/ToggleActivo',{Id:id}); if(r.ok){showToast('Actualizado','success');setTimeout(()=>location.reload(),700);} }
+    });
+}
+</script>
+}

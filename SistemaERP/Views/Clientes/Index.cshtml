@@ -1,0 +1,1430 @@
+﻿@{
+    ViewData["Title"] = "Clientes";
+    ViewData["Breadcrumb"] = "Clientes";
+    var clientes  = (List<SistemaERP.Models.Cliente>)ViewBag.Clientes;
+    var zonas     = (List<SistemaERP.Models.ZonaGeografica>)ViewBag.Zonas;
+    var listas    = (List<SistemaERP.Models.ListaPrecio>)ViewBag.Listas;
+    var vendedores= (List<SistemaERP.Models.ApplicationUser>)ViewBag.Vendedores;
+    int total     = ViewBag.Total;
+    int page      = ViewBag.Page;
+    int pageSize  = ViewBag.PageSize;
+    int totalPages = (int)Math.Ceiling((double)total / pageSize);
+    string qs = $"q={ViewBag.Q}&abc={ViewBag.ABC}&estado={ViewBag.Estado}&credito={ViewBag.Credito}";
+}
+
+<style>
+/* ══ CLIENTES CSS ══ */
+.abc-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 2px;
+    font-size: .75rem; font-weight: 800;
+}
+.abc-A { background: #f0fdf4; color: #166534; }
+.abc-B { background: #eff6ff; color: #1d4ed8; }
+.abc-C { background: #f8fafc; color: #64748b; }
+
+.credito-bar {
+    height: 5px; border-radius: 10px;
+    background: var(--color-border-light); overflow: hidden;
+    margin-top: 3px;
+}
+.credito-fill { height: 100%; border-radius: 10px; }
+.fill-ok { background: #16a34a; }
+.fill-warn { background: #d97706; }
+.fill-danger { background: #dc2626; }
+
+.regimen-tag {
+    font-size: .6875rem; font-weight: 700; padding: 2px 7px;
+    border-radius: 20px; text-transform: uppercase; letter-spacing: .04em;
+}
+.reg-GENERAL { background: #eff6ff; color: #1d4ed8; }
+.reg-PEQUEÑO { background: #fffbeb; color: #d97706; }
+.reg-EXENTO  { background: #f0fdf4; color: #16a34a; }
+
+.riesgo-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+.riesgo-BAJO   { background: #16a34a; }
+.riesgo-MEDIO  { background: #d97706; }
+.riesgo-ALTO   { background: #ea580c; }
+.riesgo-CRITICO{ background: #dc2626; animation: pulseR 1.5s infinite; }
+@@keyframes pulseR { 0%,100%{opacity:1}50%{opacity:.4} }
+
+.nivel-membresia {
+    font-size: .6875rem; font-weight: 700; padding: 2px 7px;
+    border-radius: 20px;
+}
+.niv-BRONCE  { background: #fef3c7; color: #92400e; }
+.niv-PLATA   { background: #f1f5f9; color: #475569; }
+.niv-ORO     { background: #fffbeb; color: #d97706; }
+.niv-PLATINO { background: #f5f3ff; color: #6d28d9; }
+
+.modal-tabs { display:flex;gap:0;border-bottom:1px solid var(--color-border);margin:0 -20px 20px;padding:0 20px;overflow-x:auto; }
+.modal-tab { padding:9px 14px;font-size:.8125rem;font-weight:500;color:var(--color-text-secondary);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:var(--transition); }
+.modal-tab.active { color:#0e7490;border-bottom-color:#0e7490;font-weight:600; }
+.modal-tab-panel { display:none; }
+.modal-tab-panel.active { display:block; }
+
+.form-section { border:1px solid var(--color-border-light);border-radius:2px;padding:14px 16px;margin-bottom:14px; }
+.form-section-title { font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:12px; }
+.form-grid-2 { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
+.form-grid-3 { display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px; }
+.check-toggle { display:flex;align-items:center;gap:8px;font-size:.8125rem;font-weight:500;color:var(--color-text-primary);cursor:pointer;user-select:none; }
+.check-toggle input { width:15px;height:15px;accent-color:#0e7490;cursor:pointer; }
+
+.inner-table { width:100%;border-collapse:collapse;font-size:.8125rem; }
+.inner-table th { background:var(--color-border-light);padding:7px 10px;font-size:.6875rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted);border-bottom:1px solid var(--color-border); }
+.inner-table td { padding:8px 10px;border-bottom:1px solid var(--color-border-light);vertical-align:middle; }
+.inner-table tr:last-child td { border-bottom:none; }
+
+/* Timeline análisis */
+.analisis-chart { display:flex;align-items:flex-end;gap:3px;height:60px;margin-top:8px; }
+.bar-chart-item { flex:1;display:flex;flex-direction:column;align-items:center;gap:2px; }
+.bar-chart-bar { width:100%;border-radius:2px 2px 0 0;min-height:2px;background:#0e7490;opacity:.8;transition:opacity .15s; }
+.bar-chart-bar:hover { opacity:1; }
+.bar-chart-label { font-size:.5rem;color:var(--color-text-muted);text-align:center;white-space:nowrap; }
+
+/* Riesgo gauge */
+.riesgo-gauge { display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:2px;margin-top:10px; }
+.riesgo-gauge.BAJO    { background:#f0fdf4; }
+.riesgo-gauge.MEDIO   { background:#fffbeb; }
+.riesgo-gauge.ALTO    { background:#fff7ed; }
+.riesgo-gauge.CRITICO { background:#fef2f2; }
+
+/* Puntos fidelización */
+.puntos-circle {
+    width: 80px; height: 80px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(135deg,#0e7490,#0891b2);
+    color: #fff; flex-shrink: 0;
+}
+.puntos-circle strong { font-size: 1.25rem; font-weight: 800; line-height: 1; }
+.puntos-circle span   { font-size: .5625rem; font-weight: 600; opacity: .85; }
+
+.page-btn { width:30px;height:30px;border:1px solid var(--color-border);border-radius:2px;background:#fff;font-size:.8125rem;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-primary);text-decoration:none;transition:var(--transition); }
+.page-btn:hover, .page-btn.active { background:#0e7490;color:#fff;border-color:#0e7490; }
+.cli-table-card { overflow: hidden; }
+.cli-table-header { padding: 16px; border-bottom: 1px solid var(--color-border-light); background: #fff; }
+.cli-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.cli-toolbar-search { position:relative; flex:0 1 220px; min-width:170px; }
+.cli-toolbar-search .input-app { width:100%; padding-left:32px; }
+.cli-toolbar-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.cli-toolbar-primary { margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.cli-toolbar .input-app,
+.cli-toolbar select.input-app { padding-right:34px; }
+.prod-filter-icon-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.prod-filter-icon-btn i { font-size: 1rem; line-height: 1; }
+.prod-filter-icon-btn.prod-filter-reset i { font-size: 1.15rem; font-weight: 700; }
+.cli-main-card { overflow: hidden; }
+.cli-main-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:18px 20px 8px; }
+.cli-kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:0 20px 14px; }
+.cli-kpi-grid .stat-card { padding:8px 16px; min-height:0; gap:1px; }
+.cli-table-wrap { border-top:1px solid var(--color-border-light); }
+@@media (max-width:1100px) {
+    .cli-kpi-grid { grid-template-columns:repeat(2,1fr); }
+}
+@@media (max-width:700px) {
+    .cli-main-header { flex-direction:column; align-items:stretch; }
+    .cli-kpi-grid { grid-template-columns:1fr; }
+}
+</style>
+
+<div class="card cli-main-card">
+    <div class="cli-main-header">
+    <div>
+        <h1 class="page-title">Gestión de Clientes</h1>
+    </div>
+    <div class="page-actions">
+        <button class="btn-secondary-app" onclick="recalcularABC()">
+            <i class="bi bi-arrow-repeat"></i> Recalcular ABC
+        </button>
+    </div>
+    </div>
+
+    <div class="cli-kpi-grid">
+        <div class="stat-card" style="border-left:3px solid #0e7490">
+            <div class="stat-label">Total clientes activos</div>
+            <div class="stat-value">@ViewBag.TotalClientes</div>
+        </div>
+        <div class="stat-card" style="border-left:3px solid #16a34a">
+            <div class="stat-label">Clientes A (top 80%)</div>
+            <div class="stat-value">@ViewBag.ClientesA</div>
+            <div class="stat-sub">Máxima prioridad</div>
+        </div>
+        <div class="stat-card" style="border-left:3px solid #dc2626">
+            <div class="stat-label">Créditos bloqueados</div>
+            <div class="stat-value">@ViewBag.ClientesBloq</div>
+        </div>
+        <div class="stat-card" style="border-left:3px solid #d97706">
+            <div class="stat-label">Solicitudes pendientes</div>
+            <div class="stat-value">@ViewBag.SolicitudesPend</div>
+            <div class="stat-sub">Esperan aprobación</div>
+        </div>
+    </div>
+
+    <div class="cli-table-card">
+    <div class="cli-table-header">
+        <form method="get">
+            <div class="cli-toolbar">
+                <div class="cli-toolbar-search">
+                    <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                    <input class="input-app" name="q" value="@ViewBag.Q" placeholder="Nombre, NIT, teléfono..." />
+                </div>
+                <select class="input-app" name="abc" style="width:140px">
+                    <option value="">ABC: Todos</option>
+                    @foreach (var a in new[]{"A","B","C"})
+                    { <option value="@a" selected="@(ViewBag.ABC==a)">Clase @a</option> }
+                </select>
+                <select class="input-app" name="credito" style="width:170px">
+                    <option value="">Crédito: Todos</option>
+                    <option value="bloqueado" selected="@(ViewBag.Credito=="bloqueado")">Bloqueados</option>
+                    <option value="vencido"   selected="@(ViewBag.Credito=="vencido")">Con cartera vencida</option>
+                </select>
+                <select class="input-app" name="estado" style="width:140px">
+                    <option value="">Estado: Todos</option>
+                    <option value="activo"   selected="@(ViewBag.Estado=="activo")">Activo</option>
+                    <option value="inactivo" selected="@(ViewBag.Estado=="inactivo")">Inactivo</option>
+                </select>
+                <div class="cli-toolbar-actions">
+                    <button type="submit" class="btn-primary-app prod-filter-icon-btn" title="Filtrar" aria-label="Filtrar"><i class="bi bi-funnel-fill"></i></button>
+                    <a href="/Clientes" class="btn-secondary-app prod-filter-icon-btn prod-filter-reset" title="Limpiar" aria-label="Limpiar"><i class="bi bi-arrow-repeat"></i></a>
+                </div>
+                <div class="cli-toolbar-primary">
+                    <button type="button" class="btn-primary-app" onclick="abrirCrear()">
+                        <i class="bi bi-plus-lg"></i> Nuevo Cliente
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+    <div class="table-wrap cli-table-wrap">
+        @if (!clientes.Any())
+        {
+            <div class="empty-state">
+                <i class="bi bi-people"></i>
+                <p>No se encontraron clientes.</p>
+                <button class="btn-primary-app" onclick="abrirCrear()" style="margin-top:12px">
+                    <i class="bi bi-plus-lg"></i> Crear primer cliente
+                </button>
+            </div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th style="width:32px">ABC</th>
+                        <th>Cliente</th>
+                        <th>NIT</th>
+                        <th>Régimen</th>
+                        <th>Crédito disponible</th>
+                        <th style="text-align:right">Saldo</th>
+                        <th style="text-align:center">Estado crédito</th>
+                        <th style="text-align:center">Última compra</th>
+                        <th style="text-align:center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in clientes)
+                    {
+                        var creditoDisp = c.LimiteCredito - c.SaldoPendiente;
+                        var pctUsado    = c.LimiteCredito > 0 ? (double)(c.SaldoPendiente / c.LimiteCredito * 100) : 0;
+                        var fillClass   = pctUsado >= 90 ? "fill-danger" : pctUsado >= 70 ? "fill-warn" : "fill-ok";
+                        var dias = c.FechaUltimaCompra.HasValue ? (DateTime.Today - c.FechaUltimaCompra.Value.Date).Days : -1;
+                        <tr id="rowCli-@c.Id">
+                            <td>
+                                <span class="abc-badge abc-@c.ClasificacionABC" title="Clasificación @c.ClasificacionABC">
+                                    @c.ClasificacionABC
+                                </span>
+                            </td>
+                            <td>
+                                <div style="font-weight:600;font-size:.875rem">@c.NombreComercial</div>
+                                <div style="font-size:.75rem;color:var(--color-text-muted)">@c.RazonSocial</div>
+                                @if (c.EsAgenteRetenedorIVA || c.EsAgenteRetenedorISR)
+                                {
+                                    <span style="font-size:.6875rem;background:#fef2f2;color:#dc2626;padding:1px 6px;border-radius:10px;font-weight:600">
+                                        Agente retenedor
+                                    </span>
+                                }
+                            </td>
+                            <td style="font-family:monospace;font-size:.8125rem">@c.NIT</td>
+                            <td><span class="regimen-tag reg-@c.RegimenFiscal.Replace(" ","")">@c.RegimenFiscal</span></td>
+                            <td style="min-width:130px">
+                                @if (c.TieneCredito)
+                                {
+                                    <div style="font-size:.8125rem;font-weight:600">Q @creditoDisp.ToString("N0") / Q @c.LimiteCredito.ToString("N0")</div>
+                                    <div class="credito-bar">
+                                        <div class="credito-fill @fillClass" style="width:@Math.Min(pctUsado,100).ToString("F0")%"></div>
+                                    </div>
+                                }
+                                else
+                                { <span style="font-size:.8125rem;color:var(--color-text-muted)">Solo contado</span> }
+                            </td>
+                            <td style="text-align:right;font-weight:@(c.SaldoPendiente>0?"700":"400")">
+                                @(c.SaldoPendiente > 0 ? "Q " + c.SaldoPendiente.ToString("N2") : "—")
+                            </td>
+                            <td style="text-align:center">
+                                @if (c.EstadoCredito == "ACTIVO")
+                                { <span class="badge-status badge-success">Activo</span> }
+                                else if (c.EstadoCredito == "BLOQUEADO_PARCIAL")
+                                { <span class="badge-status badge-warning">Bloq. parcial</span> }
+                                else
+                                { <span class="badge-status badge-danger">Bloqueado</span> }
+                            </td>
+                            <td style="text-align:center;font-size:.8125rem">
+                                @if (dias >= 0)
+                                {
+                                    var col = dias > 90 ? "#dc2626" : dias > 60 ? "#d97706" : "var(--color-text-primary)";
+                                    <span style="color:@col;font-weight:@(dias>60?"600":"400")">
+                                        @c.FechaUltimaCompra?.ToString("dd/MM/yy")
+                                        @if (dias > 60) { <text> (@dias d)</text> }
+                                    </span>
+                                }
+                                else { <span style="color:var(--color-text-muted)">Nunca</span> }
+                            </td>
+                            <td style="text-align:center">
+                                <div style="display:flex;gap:4px;justify-content:center">
+                                    <button class="btn-icon-app" title="Ver / Editar" onclick="abrirEditar(@c.Id)">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn-icon-app" title="Análisis de comportamiento" onclick="abrirAnalisis(@c.Id,'@c.NombreComercial.Replace("'","\\'")')">
+                                        <i class="bi bi-graph-up"></i>
+                                    </button>
+                                    <button class="btn-icon-app" title="Gestión de crédito" onclick="abrirCredito(@c.Id,'@c.NombreComercial.Replace("'","\\'")',@c.TieneCredito.ToString().ToLower(),'@c.EstadoCredito',@c.LimiteCredito,@c.DiasCredito)">
+                                        <i class="bi bi-credit-card"></i>
+                                    </button>
+                                    @if (c.EstadoCredito == "ACTIVO")
+                                    {
+                                        <button class="btn-icon-app" title="Bloquear cliente" onclick="abrirBloqueo(@c.Id,'@c.NombreComercial.Replace("'","\\'")')">
+                                            <i class="bi bi-lock" style="color:#dc2626"></i>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn-icon-app" title="Desbloquear" onclick="desbloquear(@c.Id)">
+                                            <i class="bi bi-unlock" style="color:#16a34a"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <!-- Paginación -->
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--color-border);font-size:.8125rem;color:var(--color-text-muted)">
+                <span>Mostrando @((page-1)*pageSize+1)–@(Math.Min(page*pageSize,total)) de @total</span>
+                <div style="display:flex;gap:4px">
+                    @if (page > 1) { <a class="page-btn" href="?page=@(page-1)&@qs"><i class="bi bi-chevron-left"></i></a> }
+                    @for (int i = Math.Max(1,page-2); i <= Math.Min(totalPages,page+2); i++)
+                    { <a class="page-btn @(i==page?"active":"")" href="?page=@i&@qs">@i</a> }
+                    @if (page < totalPages) { <a class="page-btn" href="?page=@(page+1)&@qs"><i class="bi bi-chevron-right"></i></a> }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- ══════════════ MODAL CREAR CLIENTE ══════════════ -->
+<div class="modal fade" id="modalCrear" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-plus me-2" style="color:#0e7490"></i>Nuevo Cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabC-datos')">Datos generales</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-fiscal')">Fiscal / Tributario</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-contactos')">Contactos</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-referencias')">Referencias comerciales</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-credito')">Crédito inicial</button>
+                </div>
+
+                <!-- Datos generales -->
+                <div class="modal-tab-panel active" id="tabC-datos">
+                    <div class="form-section">
+                        <div class="form-section-title">Identificación</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Tipo persona *</label>
+                                <select class="input-app" id="cTipoPersona">
+                                    <option value="JURIDICA">Jurídica (empresa)</option>
+                                    <option value="NATURAL">Natural (persona)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">NIT *</label>
+                                <input class="input-app" id="cNIT" placeholder="Ej: 1234567-8" oninput="validarNITCliente(this)" />
+                                <div id="cNITHint" class="nit-hint"></div>
+                            </div>
+                            <div>
+                                <label class="lbl">DPI (personas naturales)</label>
+                                <input class="input-app" id="cDPI" placeholder="No. de DPI" />
+                            </div>
+                        </div>
+                        <div class="form-grid-2" style="margin-top:10px">
+                            <div>
+                                <label class="lbl">Nombre comercial *</label>
+                                <input class="input-app" id="cNombreComercial" placeholder="Nombre como se conoce el negocio" />
+                            </div>
+                            <div>
+                                <label class="lbl">Razón social (para factura) *</label>
+                                <input class="input-app" id="cRazonSocial" placeholder="Nombre legal del cliente" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Ubicación y contacto</div>
+                        <div class="form-grid-2">
+                            <div>
+                                <label class="lbl">Teléfono principal</label>
+                                <input class="input-app" id="cTelefono" placeholder="####-####" />
+                            </div>
+                            <div>
+                                <label class="lbl">Teléfono alterno</label>
+                                <input class="input-app" id="cTelefonoAlt" placeholder="####-####" />
+                            </div>
+                        </div>
+                        <div class="form-grid-2" style="margin-top:10px">
+                            <div>
+                                <label class="lbl">Email comercial</label>
+                                <input class="input-app" id="cEmail" type="email" placeholder="correo@empresa.com" />
+                            </div>
+                            <div>
+                                <label class="lbl">Email para facturas FEL</label>
+                                <input class="input-app" id="cEmailFEL" type="email" placeholder="facturacion@empresa.com" />
+                            </div>
+                        </div>
+                        <div style="margin-top:10px">
+                            <label class="lbl">Dirección</label>
+                            <input class="input-app" id="cDireccion" placeholder="Dirección completa" />
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Asignación comercial</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Lista de precio</label>
+                                <select class="input-app" id="cListaPrecio">
+                                    <option value="0">— Sin lista específica —</option>
+                                    @foreach (var l in listas)
+                                    { <option value="@l.Id">@l.Nombre</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Zona geográfica</label>
+                                <select class="input-app" id="cZona">
+                                    <option value="0">— Sin zona —</option>
+                                    @foreach (var z in zonas)
+                                    { <option value="@z.Id">@z.Nombre</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Vendedor asignado</label>
+                                <select class="input-app" id="cVendedor">
+                                    <option value="0">— Sin asignar —</option>
+                                    @foreach (var v in vendedores)
+                                    { <option value="@v.Id">@v.NombreCompleto</option> }
+                                </select>
+                            </div>
+                        </div>
+                        <div style="margin-top:12px">
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cInscribirFidelizacion"> Inscribir en programa de fidelización (acumula puntos)
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fiscal / Tributario -->
+                <div class="modal-tab-panel" id="tabC-fiscal">
+                    <div class="form-section">
+                        <div class="form-section-title">Régimen tributario</div>
+                        <div class="form-grid-2">
+                            <div>
+                                <label class="lbl">Régimen fiscal *</label>
+                                <select class="input-app" id="cRegimen">
+                                    <option value="GENERAL">General (afecto IVA 12%)</option>
+                                    <option value="PEQUEÑO">Pequeño contribuyente (5%)</option>
+                                    <option value="EXENTO">Exento</option>
+                                    <option value="NO_AFECTO">No afecto</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="margin-top:12px;display:flex;gap:24px;flex-wrap:wrap">
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cEsAgenteIVA">
+                                Es agente retenedor de IVA
+                                <span style="font-size:.75rem;color:var(--color-text-muted);font-weight:400"> — te retiene el IVA en cada compra</span>
+                            </label>
+                        </div>
+                        <div style="margin-top:8px">
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cEsAgenteISR">
+                                Es agente retenedor de ISR
+                                <span style="font-size:.75rem;color:var(--color-text-muted);font-weight:400"> — te retiene ISR en cada compra</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="alert-app info" style="margin-top:4px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>
+                            Si el cliente es <strong>agente retenedor</strong>, el sistema calculará y registrará automáticamente
+                            las retenciones de IVA/ISR en cada factura que le emitas.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contactos -->
+                <div class="modal-tab-panel" id="tabC-contactos">
+                    <div class="alert-app info" style="margin-bottom:12px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>Define contactos diferenciados: comercial (quien compra), cobros (quien autoriza pagos) y facturación (quien recibe facturas).</div>
+                    </div>
+                    <table class="inner-table" id="tblContactosCrear">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Tipo</th>
+                                <th>Teléfono</th>
+                                <th>Email</th>
+                                <th style="width:30px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bodyContactos">
+                            <tr id="rowCt-0">
+                                <td><input class="input-app ct-nombre" placeholder="Nombre completo" style="font-size:.8125rem;padding:5px 8px"/></td>
+                                <td>
+                                    <select class="input-app ct-tipo" style="font-size:.75rem;padding:4px 6px">
+                                        <option value="GENERAL">General</option>
+                                        <option value="COMPRAS">Compras</option>
+                                        <option value="COBROS">Cobros</option>
+                                        <option value="FACTURACION">Facturación</option>
+                                    </select>
+                                </td>
+                                <td><input class="input-app ct-tel" placeholder="####-####" style="font-size:.8125rem;padding:5px 8px"/></td>
+                                <td><input class="input-app ct-email" type="email" placeholder="correo" style="font-size:.8125rem;padding:5px 8px"/></td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <button type="button" class="add-row-btn" onclick="agregarFilaContacto()" style="margin-top:8px;display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:500;color:#0e7490;background:none;border:none;cursor:pointer;padding:6px 0">
+                        <i class="bi bi-plus-circle"></i> Agregar contacto
+                    </button>
+                </div>
+
+                <!-- Referencias comerciales -->
+                <div class="modal-tab-panel" id="tabC-referencias">
+                    <div class="alert-app info" style="margin-bottom:12px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>Proveedores que le venden a crédito. Se verifican antes de aprobar crédito a clientes nuevos.</div>
+                    </div>
+                    <table class="inner-table">
+                        <thead>
+                            <tr>
+                                <th>Proveedor</th>
+                                <th>Contacto</th>
+                                <th>Teléfono</th>
+                                <th style="text-align:right">Crédito aprobado</th>
+                                <th style="width:30px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bodyReferencias">
+                            @for (int ri = 0; ri < 3; ri++)
+                            {
+                                <tr>
+                                    <td><input class="input-app ref-proveedor" placeholder="Nombre del proveedor" style="font-size:.8125rem;padding:5px 8px"/></td>
+                                    <td><input class="input-app ref-contacto" placeholder="Persona de contacto" style="font-size:.8125rem;padding:5px 8px"/></td>
+                                    <td><input class="input-app ref-tel" placeholder="Teléfono" style="font-size:.8125rem;padding:5px 8px"/></td>
+                                    <td><div style="position:relative"><span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:.75rem;color:var(--color-text-muted)">Q</span><input class="input-app ref-monto" type="number" placeholder="0" style="font-size:.8125rem;padding:5px 8px 5px 22px;text-align:right"/></div></td>
+                                    <td></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Crédito inicial -->
+                <div class="modal-tab-panel" id="tabC-credito">
+                    <div class="form-section">
+                        <div class="form-section-title">Configuración de crédito</div>
+                        <div style="margin-bottom:12px">
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cTieneCredito" onchange="toggleCreditoInicial()">
+                                El cliente tiene línea de crédito aprobada
+                            </label>
+                        </div>
+                        <div id="bloqCreditoInicial" style="display:none">
+                            <div class="form-grid-3">
+                                <div>
+                                    <label class="lbl">Límite de crédito (Q) *</label>
+                                    <div style="position:relative">
+                                        <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted);font-size:.875rem">Q</span>
+                                        <input class="input-app" id="cLimiteCredito" type="number" step="100" placeholder="0.00" style="padding-left:26px"/>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="lbl">Días de crédito *</label>
+                                    <input class="input-app" id="cDiasCredito" type="number" value="30" min="1"/>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarCliente()">
+                    <i class="bi bi-floppy"></i> Crear Cliente
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════ MODAL EDITAR CLIENTE ══════════════ -->
+<div class="modal fade" id="modalEditar" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2" style="color:#0e7490"></i>Editar Cliente — <span id="eNombreHeader"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="eId"/>
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabE-datos')">Datos</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-fiscal')">Fiscal</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-contactos')">Contactos</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-refs')">Referencias</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-cxc')">CxC</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-ret')">Retenciones</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-fidelizacion')">Fidelización</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-ventas')">Historial ventas</button>
+                </div>
+
+                <!-- Datos -->
+                <div class="modal-tab-panel active" id="tabE-datos">
+                    <div class="form-section">
+                        <div class="form-section-title">Identificación</div>
+                        <div class="form-grid-3">
+                            <div><label class="lbl">NIT *</label><input class="input-app" id="eNIT"/></div>
+                            <div><label class="lbl">Nombre comercial *</label><input class="input-app" id="eNombreComercial"/></div>
+                            <div><label class="lbl">Razón social *</label><input class="input-app" id="eRazonSocial"/></div>
+                        </div>
+                        <div class="form-grid-3" style="margin-top:10px">
+                            <div><label class="lbl">Teléfono</label><input class="input-app" id="eTelefono"/></div>
+                            <div><label class="lbl">Teléfono alterno</label><input class="input-app" id="eTelefonoAlt"/></div>
+                            <div><label class="lbl">Email</label><input class="input-app" id="eEmail" type="email"/></div>
+                        </div>
+                        <div class="form-grid-3" style="margin-top:10px">
+                            <div><label class="lbl">Email FEL</label><input class="input-app" id="eEmailFEL" type="email"/></div>
+                            <div><label class="lbl">Dirección</label><input class="input-app" id="eDireccion"/></div>
+                            <div><label class="lbl">Días de crédito</label><input class="input-app" id="eDiasCredito" type="number"/></div>
+                        </div>
+                        <div class="form-grid-3" style="margin-top:10px">
+                            <div>
+                                <label class="lbl">Lista de precio</label>
+                                <select class="input-app" id="eListaPrecio">
+                                    <option value="0">Sin lista</option>
+                                    @foreach (var l in listas)
+                                    { <option value="@l.Id">@l.Nombre</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Zona</label>
+                                <select class="input-app" id="eZona">
+                                    <option value="0">Sin zona</option>
+                                    @foreach (var z in zonas)
+                                    { <option value="@z.Id">@z.Nombre</option> }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fiscal -->
+                <div class="modal-tab-panel" id="tabE-fiscal">
+                    <div class="form-section">
+                        <div class="form-section-title">Régimen tributario</div>
+                        <div class="form-grid-2">
+                            <div>
+                                <label class="lbl">Régimen fiscal</label>
+                                <select class="input-app" id="eRegimen">
+                                    <option value="GENERAL">General</option>
+                                    <option value="PEQUEÑO">Pequeño contribuyente</option>
+                                    <option value="EXENTO">Exento</option>
+                                    <option value="NO_AFECTO">No afecto</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="margin-top:12px;display:flex;gap:24px;flex-wrap:wrap">
+                            <label class="check-toggle"><input type="checkbox" id="eAgenteIVA"> Agente retenedor IVA</label>
+                            <label class="check-toggle"><input type="checkbox" id="eAgenteISR"> Agente retenedor ISR</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contactos -->
+                <div class="modal-tab-panel" id="tabE-contactos">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                        <span style="font-size:.875rem;font-weight:600">Personas de contacto</span>
+                        <button class="btn-primary-app" onclick="abrirAgregarContacto()" style="padding:6px 12px;font-size:.8125rem">
+                            <i class="bi bi-plus"></i> Agregar
+                        </button>
+                    </div>
+                    <table class="inner-table">
+                        <thead>
+                            <tr><th>Nombre</th><th>Tipo</th><th>Teléfono</th><th>Email</th><th style="width:50px"></th></tr>
+                        </thead>
+                        <tbody id="tbodyContactosEditar"></tbody>
+                    </table>
+                </div>
+
+                <!-- Referencias -->
+                <div class="modal-tab-panel" id="tabE-refs">
+                    <table class="inner-table" id="tblRefsEditar">
+                        <thead>
+                            <tr><th>Proveedor</th><th>Contacto</th><th>Teléfono</th><th style="text-align:right">Crédito</th></tr>
+                        </thead>
+                        <tbody id="tbodyRefsEditar"></tbody>
+                    </table>
+                </div>
+
+                <!-- CxC -->
+                <div class="modal-tab-panel" id="tabE-cxc">
+                    <div id="cxcResumenDiv"></div>
+                </div>
+
+                <!-- Retenciones -->
+                <div class="modal-tab-panel" id="tabE-ret">
+                    <div class="alert-app info" style="margin-bottom:12px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>Retenciones que el cliente le ha practicado a la empresa en sus ventas.</div>
+                    </div>
+                    <table class="inner-table">
+                        <thead><tr><th>Tipo</th><th>Monto</th><th>Constancia</th><th>Fecha</th></tr></thead>
+                        <tbody id="tbodyRetenciones"></tbody>
+                    </table>
+                </div>
+
+                <!-- Fidelización -->
+                <div class="modal-tab-panel" id="tabE-fidelizacion">
+                    <div id="fidelizacionDiv"></div>
+                </div>
+
+                <!-- Historial ventas -->
+                <div class="modal-tab-panel" id="tabE-ventas">
+                    <table class="inner-table">
+                        <thead><tr><th>No. Venta</th><th>Fecha</th><th style="text-align:right">Total</th><th>Tipo</th><th>Estado</th></tr></thead>
+                        <tbody id="tbodyVentas"></tbody>
+                    </table>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarEdicion()">
+                    <i class="bi bi-floppy"></i> Guardar cambios
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════ MODAL CRÉDITO ══════════════ -->
+<div class="modal fade" id="modalCredito" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-credit-card me-2" style="color:#0e7490"></i>Gestión de Crédito — <span id="crNombreHeader"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="crClienteId"/>
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabCr-estado')">Estado actual</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabCr-solicitar')">Solicitar cambio</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabCr-historial')">Historial</button>
+                </div>
+
+                <!-- Estado actual -->
+                <div class="modal-tab-panel active" id="tabCr-estado">
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:16px">
+                        <div class="stat-card">
+                            <div class="stat-label">Límite aprobado</div>
+                            <div class="stat-value" id="crLimite" style="font-size:1.25rem">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Saldo pendiente</div>
+                            <div class="stat-value" id="crSaldo" style="font-size:1.25rem;color:#d97706">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Disponible</div>
+                            <div class="stat-value" id="crDisponible" style="font-size:1.25rem;color:#16a34a">Q 0.00</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button class="btn-secondary-app" onclick="aprobarDirecto()">
+                            <i class="bi bi-check-circle"></i> Modificar límite
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Solicitar crédito -->
+                <div class="modal-tab-panel" id="tabCr-solicitar">
+                    <div class="form-section">
+                        <div class="form-section-title">Nueva solicitud de crédito</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Monto solicitado (Q) *</label>
+                                <div style="position:relative">
+                                    <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                                    <input class="input-app" id="solMonto" type="number" step="100" placeholder="0" style="padding-left:26px"/>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="lbl">Días de crédito</label>
+                                <input class="input-app" id="solDias" type="number" value="30"/>
+                            </div>
+                            <div>
+                                <label class="lbl">Tipo</label>
+                                <select class="input-app" id="solTemporal">
+                                    <option value="false">Permanente</option>
+                                    <option value="true">Temporal</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="bloqDiasTemporales" style="display:none;margin-top:10px">
+                            <label class="lbl">Duración del crédito temporal (días)</label>
+                            <input class="input-app" id="solDiasTemp" type="number" value="30" style="max-width:150px"/>
+                        </div>
+                        <div style="margin-top:10px">
+                            <label class="lbl">Justificación *</label>
+                            <textarea class="input-app" id="solJustificacion" rows="2"
+                                      placeholder="Motivo de la solicitud, historial de pagos, referencias..."></textarea>
+                        </div>
+                    </div>
+                    <button class="btn-primary-app" onclick="enviarSolicitudCredito()">
+                        <i class="bi bi-send"></i> Enviar solicitud para aprobación
+                    </button>
+                </div>
+
+                <!-- Historial solicitudes -->
+                <div class="modal-tab-panel" id="tabCr-historial">
+                    <div id="historialSolicitudes"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════ MODAL BLOQUEO ══════════════ -->
+<div class="modal fade" id="modalBloqueo" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-lock me-2" style="color:#dc2626"></i>Bloquear cliente — <span id="bloqNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="bloqClienteId"/>
+                <div style="margin-bottom:14px">
+                    <label class="lbl">Tipo de bloqueo *</label>
+                    <select class="input-app" id="bloqTipo">
+                        <option value="BLOQUEADO_PARCIAL">Parcial — solo bloquear crédito, puede comprar al contado</option>
+                        <option value="BLOQUEADO_TOTAL">Total — no se le puede vender nada</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="lbl">Motivo documentado *</label>
+                    <textarea class="input-app" id="bloqMotivo" rows="3"
+                              placeholder="Describe el motivo del bloqueo (queda registrado en el historial)..."></textarea>
+                </div>
+                <div class="alert-app danger" style="margin-top:12px">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div>El bloqueo se aplica de inmediato. El cajero verá el aviso al intentar hacer una venta a este cliente.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-danger-app" onclick="confirmarBloqueo()">
+                    <i class="bi bi-lock"></i> Aplicar bloqueo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════ MODAL ANÁLISIS ══════════════ -->
+<div class="modal fade" id="modalAnalisis" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-graph-up me-2" style="color:#0e7490"></i>Análisis — <span id="anNombreHeader"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="analisisBody">
+                <div class="empty-state"><div class="spinner-border text-secondary"></div><p class="mt-2">Calculando...</p></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL AGREGAR CONTACTO (en editar) -->
+<div class="modal fade" id="modalContacto" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Agregar contacto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="ctId" value="0"/>
+                <div style="margin-bottom:10px"><label class="lbl">Nombre *</label><input class="input-app" id="ctNombre"/></div>
+                <div style="margin-bottom:10px">
+                    <label class="lbl">Tipo *</label>
+                    <select class="input-app" id="ctTipo">
+                        <option value="GENERAL">General</option>
+                        <option value="COMPRAS">Compras</option>
+                        <option value="COBROS">Cobros</option>
+                        <option value="FACTURACION">Facturación</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:10px"><label class="lbl">Teléfono</label><input class="input-app" id="ctTel"/></div>
+                <div><label class="lbl">Email</label><input class="input-app" id="ctEmail" type="email"/></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarContacto()"><i class="bi bi-floppy"></i> Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+let ctRowCount = 1;
+
+async function post(url, data) {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(data) });
+    return r.json();
+}
+function switchTab(e, id) {
+    const wrap = e.target.closest('.modal-body,.card-body');
+    wrap.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('active'));
+    wrap.querySelectorAll('.modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById(id)?.classList.add('active');
+}
+
+// ── NIT validación ─────────────────────────────────────────
+let nitT;
+function validarNITCliente(input) {
+    clearTimeout(nitT);
+    if (input.value.toUpperCase() === 'CF') { input.className='input-app nit-valid'; return; }
+    nitT = setTimeout(async () => {
+        const r = await (await fetch(`/Facturacion/ValidarNIT?nit=${encodeURIComponent(input.value)}`)).json();
+        input.className = 'input-app ' + (r.valido ? 'nit-valid' : 'nit-invalid');
+        const hint = document.getElementById('cNITHint');
+        if (hint) { hint.className = 'nit-hint ' + (r.valido?'ok':'err'); hint.textContent = (r.valido?'✓ ':'✗ ') + r.msg; }
+        if (r.valido) input.value = r.formateado;
+    }, 500);
+}
+
+// ── CREAR CLIENTE ──────────────────────────────────────────
+function abrirCrear() {
+    document.getElementById('cNIT').value = '';
+    document.getElementById('cNombreComercial').value = '';
+    document.getElementById('cRazonSocial').value = '';
+    document.getElementById('cNITHint').textContent = '';
+    document.getElementById('bodyContactos').innerHTML = filaContactoHTML(0);
+    ctRowCount = 1;
+    document.querySelectorAll('#modalCrear .modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('tabC-datos').classList.add('active');
+    document.querySelectorAll('#modalCrear .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+    toggleCreditoInicial();
+    new bootstrap.Modal(document.getElementById('modalCrear')).show();
+}
+
+function filaContactoHTML(idx) {
+    return `<tr id="rowCt-${idx}">
+        <td><input class="input-app ct-nombre" placeholder="Nombre completo" style="font-size:.8125rem;padding:5px 8px"/></td>
+        <td><select class="input-app ct-tipo" style="font-size:.75rem;padding:4px 6px">
+            <option value="GENERAL">General</option><option value="COMPRAS">Compras</option>
+            <option value="COBROS">Cobros</option><option value="FACTURACION">Facturación</option>
+        </select></td>
+        <td><input class="input-app ct-tel" placeholder="####-####" style="font-size:.8125rem;padding:5px 8px"/></td>
+        <td><input class="input-app ct-email" type="email" placeholder="correo" style="font-size:.8125rem;padding:5px 8px"/></td>
+        <td>${idx>0?`<button class="btn-icon-app" style="width:24px;height:24px" onclick="this.closest('tr').remove()" type="button"><i class="bi bi-x" style="color:#dc2626"></i></button>`:''}
+    </tr>`;
+}
+
+function agregarFilaContacto() {
+    document.getElementById('bodyContactos').insertAdjacentHTML('beforeend', filaContactoHTML(ctRowCount++));
+}
+
+function toggleCreditoInicial() {
+    document.getElementById('bloqCreditoInicial').style.display =
+        document.getElementById('cTieneCredito').checked ? 'block' : 'none';
+}
+
+async function guardarCliente() {
+    const nit    = document.getElementById('cNIT').value.trim();
+    const nombre = document.getElementById('cNombreComercial').value.trim();
+    const razon  = document.getElementById('cRazonSocial').value.trim();
+    if (!nit || !nombre || !razon) { showToast('Completa NIT, nombre comercial y razón social.', 'warning'); return; }
+
+    const contactos = [];
+    document.querySelectorAll('#bodyContactos tr').forEach(tr => {
+        const n = tr.querySelector('.ct-nombre')?.value.trim();
+        if (n) contactos.push({ Nombre: n, Tipo: tr.querySelector('.ct-tipo')?.value ?? 'GENERAL', Telefono: tr.querySelector('.ct-tel')?.value, Email: tr.querySelector('.ct-email')?.value });
+    });
+
+    const referencias = [];
+    document.querySelectorAll('#bodyReferencias tr').forEach(tr => {
+        const prov = tr.querySelector('.ref-proveedor')?.value.trim();
+        if (prov) referencias.push({ NombreProveedor: prov, Contacto: tr.querySelector('.ref-contacto')?.value, Telefono: tr.querySelector('.ref-tel')?.value, MontoCredito: parseFloat(tr.querySelector('.ref-monto')?.value) || null });
+    });
+
+    const dto = {
+        TipoPersona: document.getElementById('cTipoPersona').value,
+        NIT: nit, NombreComercial: nombre, RazonSocial: razon,
+        DPI: document.getElementById('cDPI').value,
+        Direccion: document.getElementById('cDireccion').value,
+        Telefono: document.getElementById('cTelefono').value,
+        TelefonoAlterno: document.getElementById('cTelefonoAlt').value,
+        Email: document.getElementById('cEmail').value,
+        EmailFacturacion: document.getElementById('cEmailFEL').value,
+        RegimenFiscal: document.getElementById('cRegimen').value,
+        EsAgenteRetenedorIVA: document.getElementById('cEsAgenteIVA').checked,
+        EsAgenteRetenedorISR: document.getElementById('cEsAgenteISR').checked,
+        ListaPrecioId: parseInt(document.getElementById('cListaPrecio').value) || 0,
+        ZonaId: parseInt(document.getElementById('cZona').value) || 0,
+        TieneCredito: document.getElementById('cTieneCredito').checked,
+        LimiteCredito: parseFloat(document.getElementById('cLimiteCredito')?.value) || 0,
+        DiasCredito: parseInt(document.getElementById('cDiasCredito')?.value) || 30,
+        InscribirFidelizacion: document.getElementById('cInscribirFidelizacion').checked,
+        Contactos: contactos, Referencias: referencias
+    };
+    const r = await post('/Clientes/Crear', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalCrear'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(() => location.reload(), 800);
+    } else showToast(r.msg, 'danger');
+}
+
+// ── EDITAR CLIENTE ─────────────────────────────────────────
+async function abrirEditar(id) {
+    const r = await (await fetch(`/Clientes/Detalle?id=${id}`)).json();
+    document.getElementById('eId').value = r.id;
+    document.getElementById('eNombreHeader').textContent = r.nombreComercial;
+    document.getElementById('eNIT').value = r.nIT;
+    document.getElementById('eNombreComercial').value = r.nombreComercial;
+    document.getElementById('eRazonSocial').value = r.razonSocial;
+    document.getElementById('eTelefono').value = r.telefono ?? '';
+    document.getElementById('eTelefonoAlt').value = r.telefonoAlterno ?? '';
+    document.getElementById('eEmail').value = r.email ?? '';
+    document.getElementById('eEmailFEL').value = r.emailFacturacion ?? '';
+    document.getElementById('eDireccion').value = r.direccion ?? '';
+    document.getElementById('eDiasCredito').value = r.diasCredito;
+    document.getElementById('eListaPrecio').value = r.listaPrecioId ?? 0;
+    document.getElementById('eZona').value = r.zonaId ?? 0;
+    document.getElementById('eRegimen').value = r.regimenFiscal;
+    document.getElementById('eAgenteIVA').checked = r.esAgenteRetenedorIVA;
+    document.getElementById('eAgenteISR').checked = r.esAgenteRetenedorISR;
+
+    // Contactos
+    const tbCt = document.getElementById('tbodyContactosEditar');
+    tbCt.innerHTML = r.contactos.map(ct => `
+        <tr>
+            <td style="font-weight:500">${ct.nombre}</td>
+            <td><span class="regimen-tag reg-GENERAL" style="font-size:.6875rem">${ct.tipo}</span></td>
+            <td>${ct.telefono ?? '—'}</td>
+            <td>${ct.email ?? '—'}</td>
+            <td style="display:flex;gap:4px">
+                <button class="btn-icon-app" style="width:26px;height:26px" onclick="editarContacto(${ct.id},'${ct.nombre.replace(/'/g,"\\'")}','${ct.tipo}','${ct.telefono??''}','${ct.email??''}')">
+                    <i class="bi bi-pencil" style="font-size:.75rem"></i>
+                </button>
+                <button class="btn-icon-app" style="width:26px;height:26px" onclick="eliminarContacto(${ct.id},this)">
+                    <i class="bi bi-trash" style="color:#dc2626;font-size:.75rem"></i>
+                </button>
+            </td>
+        </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#9ca3af;padding:12px">Sin contactos</td></tr>';
+
+    // Referencias
+    document.getElementById('tbodyRefsEditar').innerHTML = r.referencias.map(ref => `
+        <tr>
+            <td style="font-weight:500">${ref.nombreProveedor}</td>
+            <td>${ref.contacto ?? '—'}</td>
+            <td>${ref.telefono ?? '—'}</td>
+            <td style="text-align:right;font-weight:600">${ref.montoCredito ? 'Q '+parseFloat(ref.montoCredito).toFixed(2) : '—'}</td>
+        </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:#9ca3af;padding:12px">Sin referencias</td></tr>';
+
+    // CxC
+    document.getElementById('cxcResumenDiv').innerHTML = r.cxcResumen.length
+        ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+            ${r.cxcResumen.map(cx => `
+            <div class="stat-card">
+                <div class="stat-label">${cx.estado}</div>
+                <div class="stat-value" style="font-size:1.125rem">Q ${cx.total.toFixed(2)}</div>
+                <div class="stat-sub">${cx.cant} documento(s)</div>
+            </div>`).join('')}
+           </div>`
+        : '<div class="empty-state"><i class="bi bi-wallet2"></i><p>Sin cuentas por cobrar.</p></div>';
+
+    // Retenciones
+    document.getElementById('tbodyRetenciones').innerHTML = r.retencionesCliente.length
+        ? r.retencionesCliente.map(ret => `
+            <tr>
+                <td><span class="ret-tipo ret-${ret.tipoRetencion}">${ret.tipoRetencion}</span></td>
+                <td style="font-weight:700;color:#dc2626">Q ${ret.montoRetencion.toFixed(2)}</td>
+                <td style="font-family:monospace;font-size:.8125rem">${ret.numeroConstancia}</td>
+                <td>${ret.fecha}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="4" style="text-align:center;color:#9ca3af;padding:16px">Sin retenciones registradas</td></tr>';
+
+    // Fidelización
+    if (r.programa) {
+        const nivColor = { BRONCE:'#92400e', PLATA:'#475569', ORO:'#d97706', PLATINO:'#6d28d9' };
+        document.getElementById('fidelizacionDiv').innerHTML = `
+            <div style="display:flex;gap:16px;align-items:center;margin-bottom:16px">
+                <div class="puntos-circle">
+                    <strong>${Math.floor(r.programa.puntosActuales)}</strong>
+                    <span>PUNTOS</span>
+                </div>
+                <div>
+                    <div class="nivel-membresia niv-${r.programa.nivelMembresia}" style="font-size:.875rem;padding:4px 12px;margin-bottom:6px">
+                        ${r.programa.nivelMembresia}
+                    </div>
+                    <div style="font-size:.8125rem;color:var(--color-text-muted)">
+                        Total ganados: ${r.programa.puntosTotalesGanados} · Redimidos: ${r.programa.puntosTotalesRedimidos}
+                    </div>
+                </div>
+                <div style="margin-left:auto;display:flex;gap:8px">
+                    <button class="btn-secondary-app" onclick="abrirRedimir(${r.id},${r.programa.puntosActuales})" style="padding:6px 12px;font-size:.8125rem">
+                        <i class="bi bi-gift"></i> Redimir puntos
+                    </button>
+                </div>
+            </div>
+            <table class="inner-table">
+                <thead><tr><th>Tipo</th><th style="text-align:right">Puntos</th><th>Referencia</th><th>Fecha</th></tr></thead>
+                <tbody>
+                    ${r.programa.transacciones.map(t => `
+                    <tr>
+                        <td><span class="badge-solid ${t.tipo==='GANADO'?'badge-solid-success':'badge-solid-danger'}">${t.tipo}</span></td>
+                        <td style="text-align:right;font-weight:700;color:${t.tipo==='GANADO'?'#16a34a':'#dc2626'}">${t.puntos>0?'+':''}${t.puntos}</td>
+                        <td style="font-size:.8125rem">${t.referencia ?? '—'}</td>
+                        <td style="font-size:.8125rem">${t.fecha}</td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>`;
+    } else {
+        document.getElementById('fidelizacionDiv').innerHTML = `
+            <div class="empty-state">
+                <i class="bi bi-star"></i>
+                <p>Cliente no inscrito en el programa de fidelización.</p>
+                <button class="btn-primary-app" onclick="inscribirFidelizacion(${r.id})" style="margin-top:10px">
+                    <i class="bi bi-plus"></i> Inscribir en programa
+                </button>
+            </div>`;
+    }
+
+    // Ventas
+    document.getElementById('tbodyVentas').innerHTML = r.ultimasVentas.map(v => `
+        <tr>
+            <td style="font-family:monospace;font-weight:600">${v.numeroVenta}</td>
+            <td>${v.fecha}</td>
+            <td style="text-align:right;font-weight:700">Q ${v.total.toFixed(2)}</td>
+            <td><span class="badge-solid badge-solid-info">${v.tipoVenta}</span></td>
+            <td><span class="badge-status ${v.estado==='COMPLETADA'?'badge-success':v.estado==='ANULADA'?'badge-danger':'badge-warning'}">${v.estado}</span></td>
+        </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#9ca3af;padding:16px">Sin ventas registradas</td></tr>';
+
+    new bootstrap.Modal(document.getElementById('modalEditar')).show();
+}
+
+async function guardarEdicion() {
+    const dto = {
+        Id: parseInt(document.getElementById('eId').value),
+        NIT: document.getElementById('eNIT').value,
+        NombreComercial: document.getElementById('eNombreComercial').value,
+        RazonSocial: document.getElementById('eRazonSocial').value,
+        Direccion: document.getElementById('eDireccion').value,
+        Telefono: document.getElementById('eTelefono').value,
+        TelefonoAlterno: document.getElementById('eTelefonoAlt').value,
+        Email: document.getElementById('eEmail').value,
+        EmailFacturacion: document.getElementById('eEmailFEL').value,
+        RegimenFiscal: document.getElementById('eRegimen').value,
+        EsAgenteRetenedorIVA: document.getElementById('eAgenteIVA').checked,
+        EsAgenteRetenedorISR: document.getElementById('eAgenteISR').checked,
+        ListaPrecioId: parseInt(document.getElementById('eListaPrecio').value) || 0,
+        ZonaId: parseInt(document.getElementById('eZona').value) || 0,
+        DiasCredito: parseInt(document.getElementById('eDiasCredito').value) || 30
+    };
+    const r = await post('/Clientes/Editar', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalEditar'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(() => location.reload(), 700);
+    } else showToast(r.msg, 'danger');
+}
+
+// ── CONTACTOS (editar) ─────────────────────────────────────
+function abrirAgregarContacto() {
+    document.getElementById('ctId').value = '0';
+    document.getElementById('ctNombre').value = '';
+    document.getElementById('ctTipo').value = 'GENERAL';
+    document.getElementById('ctTel').value = '';
+    document.getElementById('ctEmail').value = '';
+    new bootstrap.Modal(document.getElementById('modalContacto')).show();
+}
+function editarContacto(id, nombre, tipo, tel, email) {
+    document.getElementById('ctId').value = id;
+    document.getElementById('ctNombre').value = nombre;
+    document.getElementById('ctTipo').value = tipo;
+    document.getElementById('ctTel').value = tel;
+    document.getElementById('ctEmail').value = email;
+    new bootstrap.Modal(document.getElementById('modalContacto')).show();
+}
+async function guardarContacto() {
+    const dto = {
+        Id: parseInt(document.getElementById('ctId').value),
+        ClienteId: parseInt(document.getElementById('eId').value),
+        Nombre: document.getElementById('ctNombre').value,
+        Tipo: document.getElementById('ctTipo').value,
+        Telefono: document.getElementById('ctTel').value,
+        Email: document.getElementById('ctEmail').value
+    };
+    if (!dto.Nombre) { showToast('El nombre es obligatorio.', 'warning'); return; }
+    const r = await post('/Clientes/GuardarContacto', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalContacto'))?.hide();
+        showToast(r.msg, 'success');
+        abrirEditar(dto.ClienteId);
+    } else showToast(r.msg, 'danger');
+}
+async function eliminarContacto(id, btn) {
+    showConfirm({ title:'¿Eliminar contacto?', msg:'Se desactivará el contacto.', type:'danger', btnText:'Eliminar',
+        onConfirm: async () => {
+            const r = await post('/Clientes/EliminarContacto', { Id: id });
+            if (r.ok) { btn.closest('tr').remove(); showToast('Contacto eliminado.', 'success'); }
+        }
+    });
+}
+
+// ── CRÉDITO ────────────────────────────────────────────────
+function abrirCredito(id, nombre, tieneCredito, estado, limite, dias) {
+    document.getElementById('crClienteId').value = id;
+    document.getElementById('crNombreHeader').textContent = nombre;
+    document.getElementById('crLimite').textContent = 'Q ' + parseFloat(limite).toFixed(2);
+    document.getElementById('crDisponible').textContent = 'Q —';
+    document.getElementById('crSaldo').textContent = 'Q —';
+    document.getElementById('solMonto').value = '';
+    document.getElementById('solJustificacion').value = '';
+    document.getElementById('historialSolicitudes').innerHTML = '<div class="empty-state"><i class="bi bi-inbox"></i><p>Cargando...</p></div>';
+
+    fetch(`/Clientes/Detalle?id=${id}`).then(r=>r.json()).then(data => {
+        document.getElementById('crLimite').textContent = 'Q ' + data.limiteCredito.toFixed(2);
+        document.getElementById('crSaldo').textContent  = 'Q ' + data.saldoPendiente.toFixed(2);
+        document.getElementById('crDisponible').textContent = 'Q ' + data.creditoDisponible.toFixed(2);
+        document.getElementById('historialSolicitudes').innerHTML = data.solicitudes.length
+            ? `<table class="inner-table"><thead><tr><th>Monto</th><th>Días</th><th>Tipo</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>
+                ${data.solicitudes.map(s=>`<tr>
+                    <td style="font-weight:700">Q ${parseFloat(s.montoSolicitado).toFixed(2)}</td>
+                    <td>${s.diasCredito} días</td>
+                    <td><span class="badge-solid ${s.esTemporal?'badge-solid-warning':'badge-solid-info'}">${s.esTemporal?'Temporal':'Permanente'}</span></td>
+                    <td><span class="badge-status ${s.estado==='APROBADO'?'badge-success':s.estado==='RECHAZADO'?'badge-danger':'badge-warning'}">${s.estado}</span></td>
+                    <td>${s.fecha}</td>
+                </tr>`).join('')}
+               </tbody></table>`
+            : '<div class="empty-state"><i class="bi bi-inbox"></i><p>Sin solicitudes anteriores.</p></div>';
+    });
+
+    document.getElementById('solTemporal').addEventListener('change', () => {
+        document.getElementById('bloqDiasTemporales').style.display =
+            document.getElementById('solTemporal').value === 'true' ? 'block' : 'none';
+    });
+
+    new bootstrap.Modal(document.getElementById('modalCredito')).show();
+}
+
+async function enviarSolicitudCredito() {
+    const dto = {
+        ClienteId: parseInt(document.getElementById('crClienteId').value),
+        Monto: parseFloat(document.getElementById('solMonto').value) || 0,
+        Dias: parseInt(document.getElementById('solDias').value) || 30,
+        Justificacion: document.getElementById('solJustificacion').value,
+        EsTemporal: document.getElementById('solTemporal').value === 'true',
+        DiasTemporales: parseInt(document.getElementById('solDiasTemp')?.value) || 30
+    };
+    if (!dto.Monto || !dto.Justificacion) { showToast('Monto y justificación son obligatorios.', 'warning'); return; }
+    const r = await post('/Clientes/SolicitarCredito', dto);
+    if (r.ok) { showToast(r.msg, 'success'); abrirCredito(dto.ClienteId, document.getElementById('crNombreHeader').textContent, true, 'ACTIVO', 0, 30); }
+    else showToast(r.msg, 'danger');
+}
+
+// ── BLOQUEO ────────────────────────────────────────────────
+function abrirBloqueo(id, nombre) {
+    document.getElementById('bloqClienteId').value = id;
+    document.getElementById('bloqNombre').textContent = nombre;
+    document.getElementById('bloqMotivo').value = '';
+    new bootstrap.Modal(document.getElementById('modalBloqueo')).show();
+}
+async function confirmarBloqueo() {
+    const dto = {
+        ClienteId: parseInt(document.getElementById('bloqClienteId').value),
+        TipoBloqueo: document.getElementById('bloqTipo').value,
+        Motivo: document.getElementById('bloqMotivo').value.trim()
+    };
+    if (!dto.Motivo) { showToast('El motivo es obligatorio.', 'warning'); return; }
+    const r = await post('/Clientes/BloquearCliente', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalBloqueo'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(() => location.reload(), 700);
+    } else showToast(r.msg, 'danger');
+}
+async function desbloquear(id) {
+    showConfirm({ title:'¿Desbloquear cliente?', msg:'El cliente podrá volver a comprar normalmente.', type:'warning', btnText:'Desbloquear',
+        onConfirm: async () => {
+            const r = await post('/Clientes/DesbloquearCliente', { ClienteId: id });
+            if (r.ok) { showToast(r.msg, 'success'); setTimeout(() => location.reload(), 700); }
+            else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+// ── ANÁLISIS ───────────────────────────────────────────────
+async function abrirAnalisis(id, nombre) {
+    document.getElementById('anNombreHeader').textContent = nombre;
+    document.getElementById('analisisBody').innerHTML =
+        '<div class="empty-state"><div class="spinner-border text-secondary"></div><p class="mt-2">Calculando análisis...</p></div>';
+    new bootstrap.Modal(document.getElementById('modalAnalisis')).show();
+
+    const a = await (await fetch(`/Clientes/Analisis?id=${id}`)).json();
+    const tendIcon = a.tendencia === 'SUBIENDO' ? '↑' : a.tendencia === 'BAJANDO' ? '↓' : '→';
+    const tendColor= a.tendencia === 'SUBIENDO' ? '#16a34a' : a.tendencia === 'BAJANDO' ? '#dc2626' : '#d97706';
+    const riesgoColor = { BAJO:'#16a34a', MEDIO:'#d97706', ALTO:'#ea580c', CRITICO:'#dc2626' }[a.nivelRiesgo];
+    const barMax  = Math.max(...a.serieHistorica.map(p => p.monto), 1);
+
+    document.getElementById('analisisBody').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
+            <div class="stat-card">
+                <div class="stat-label">Total comprado (12m)</div>
+                <div class="stat-value" style="font-size:1.125rem">Q ${parseFloat(a.totalComprado).toFixed(2)}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Transacciones</div>
+                <div class="stat-value" style="font-size:1.375rem">${a.numeroTransacciones}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Monto promedio</div>
+                <div class="stat-value" style="font-size:1.125rem">Q ${parseFloat(a.montoPromedio).toFixed(2)}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Tendencia vs 3m ant.</div>
+                <div class="stat-value" style="font-size:1.375rem;color:${tendColor}">${tendIcon} ${a.tendenciaPorcentaje > 0 ? '+' : ''}${a.tendenciaPorcentaje}%</div>
+            </div>
+        </div>
+
+        <div style="margin-bottom:16px">
+            <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:8px">Historial de compras — últimos 12 meses</div>
+            <div class="analisis-chart">
+                ${a.serieHistorica.map(p => `
+                <div class="bar-chart-item" title="${p.periodo}: Q ${parseFloat(p.monto).toFixed(2)}">
+                    <div class="bar-chart-bar" style="height:${Math.max(2, Math.round(parseFloat(p.monto)/barMax*100))}%;background:${parseFloat(p.monto)>0?'#0e7490':'#e5e7eb'}"></div>
+                    <div class="bar-chart-label">${p.periodo.split(' ')[0]}</div>
+                </div>`).join('')}
+            </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+            <div>
+                <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:8px">Riesgo de deserción</div>
+                <div class="riesgo-gauge ${a.nivelRiesgo}">
+                    <div style="font-size:2rem;font-weight:800;color:${riesgoColor}">${Math.round(a.probabilidadDesercion)}%</div>
+                    <div>
+                        <div style="font-weight:700;color:${riesgoColor}">${a.nivelRiesgo}</div>
+                        <div style="font-size:.8125rem;color:var(--color-text-muted)">
+                            ${a.diasDesdeUltimaCompra >= 999 ? 'Nunca ha comprado' : `${a.diasDesdeUltimaCompra} días sin comprar`}
+                        </div>
+                    </div>
+                </div>
+                ${a.nivelRiesgo === 'CRITICO' ? `
+                <div class="alert-app danger" style="margin-top:10px;font-size:.8125rem">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div>Este cliente tiene alta probabilidad de deserción. Considera contactarlo con una oferta especial.</div>
+                </div>` : ''}
+            </div>
+            <div>
+                <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:8px">Resumen ejecutivo</div>
+                <table style="font-size:.8125rem;width:100%">
+                    <tr><td style="color:var(--color-text-muted);padding:4px 0">Última compra</td>
+                        <td style="font-weight:600">${a.ultimaCompra ? new Date(a.ultimaCompra).toLocaleDateString('es-GT') : '—'}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:4px 0">Días inactivo</td>
+                        <td style="font-weight:600;color:${a.diasDesdeUltimaCompra>90?'#dc2626':'inherit'}">${a.diasDesdeUltimaCompra >= 999 ? '—' : a.diasDesdeUltimaCompra + ' días'}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:4px 0">Tendencia</td>
+                        <td style="font-weight:600;color:${tendColor}">${a.tendencia}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:4px 0">Nivel riesgo</td>
+                        <td style="font-weight:600;color:${riesgoColor}">${a.nivelRiesgo}</td></tr>
+                </table>
+            </div>
+        </div>`;
+}
+
+// ── FIDELIZACIÓN ───────────────────────────────────────────
+async function inscribirFidelizacion(id) {
+    const r = await post('/Clientes/InscribirFidelizacion', { ClienteId: id });
+    if (r.ok) { showToast(r.msg, 'success'); abrirEditar(id); }
+    else showToast(r.msg, 'danger');
+}
+
+let redimirClienteId = 0;
+function abrirRedimir(id, puntosActuales) {
+    redimirClienteId = id;
+    showConfirm({
+        title: `Redimir puntos`,
+        msg: `El cliente tiene ${Math.floor(puntosActuales)} puntos disponibles (Q ${(puntosActuales * 0.10).toFixed(2)} en descuento). ¿Cuántos deseas redimir?`,
+        type: 'warning',
+        btnText: 'Redimir todos',
+        onConfirm: async () => {
+            const r = await post('/Clientes/RedimirPuntos', { ClienteId: id, Puntos: puntosActuales });
+            if (r.ok) { showToast(r.msg, 'success'); abrirEditar(id); }
+            else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+// ── ABC RECALCULAR ─────────────────────────────────────────
+async function recalcularABC() {
+    showConfirm({
+        title: 'Recalcular clasificación ABC',
+        msg: 'Se recalculará la clasificación A/B/C de todos los clientes basada en ventas de los últimos 12 meses. El proceso puede tardar unos segundos.',
+        type: 'warning',
+        btnText: 'Recalcular',
+        onConfirm: async () => {
+            const r = await post('/Clientes/RecalcularABC', {});
+            if (r.ok) { showToast(r.msg, 'success'); setTimeout(() => location.reload(), 1000); }
+            else showToast(r.msg, 'danger');
+        }
+    });
+}
+</script>
+}

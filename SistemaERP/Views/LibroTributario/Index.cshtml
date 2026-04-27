@@ -1,0 +1,415 @@
+﻿@{
+    ViewData["Title"] = "Libro Tributario GT";
+    ViewData["Breadcrumb"] = "Finanzas";
+    var ventas = (List<SistemaERP.Models.VentaEncabezado>)ViewBag.Ventas;
+    var compras = (List<SistemaERP.Models.CompraEncabezado>)ViewBag.Compras;
+    var retenciones = (List<SistemaERP.Models.Retencion>)ViewBag.Retenciones;
+    int mes = ViewBag.Mes;
+    int anio = ViewBag.Anio;
+    decimal ivaDebitoFiscal = ViewBag.IVADebitoFiscal;
+    decimal ivaCreditoFiscal = ViewBag.IVACreditoFiscal;
+    decimal ivaAPagar = ViewBag.IVAAPagar;
+    decimal totalRetIVA = ViewBag.TotalRetIVA;
+    decimal totalRetISR = ViewBag.TotalRetISR;
+    var meses = new[] { "", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre" };
+}
+<style>
+    .libro-card {
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        box-shadow: var(--shadow-sm)
+    }
+
+    .libro-header {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--color-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between
+    }
+
+    .libro-title {
+        font-size: .9375rem;
+        font-weight: 700
+    }
+
+    .iva-resumen {
+        display: grid;
+        grid-template-columns: repeat(3,1fr);
+        gap: 12px;
+        margin-bottom: 20px
+    }
+
+    .iva-card {
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        padding: 14px 16px
+    }
+
+    .iva-label {
+        font-size: .75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: var(--color-text-muted);
+        margin-bottom: 4px
+    }
+
+    .iva-value {
+        font-size: 1.375rem;
+        font-weight: 700
+    }
+
+    .inner-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: .8125rem
+    }
+
+        .inner-table th {
+            background: var(--color-border-light);
+            padding: 7px 10px;
+            font-size: .6875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--color-text-muted);
+            border-bottom: 1px solid var(--color-border)
+        }
+
+        .inner-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid var(--color-border-light);
+            vertical-align: middle
+        }
+
+        .inner-table tr:last-child td {
+            border-bottom: none
+        }
+
+    .modal-tabs {
+        display: flex;
+        gap: 0;
+        border-bottom: 1px solid var(--color-border);
+        margin: 0 -20px 20px;
+        padding: 0 20px;
+        overflow-x: auto
+    }
+
+    .modal-tab {
+        padding: 9px 14px;
+        font-size: .8125rem;
+        font-weight: 500;
+        color: var(--color-text-secondary);
+        border: none;
+        background: none;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        white-space: nowrap
+    }
+
+        .modal-tab.active {
+            color: #0e7490;
+            border-bottom-color: #0e7490;
+            font-weight: 600
+        }
+
+    .modal-tab-panel {
+        display: none
+    }
+
+        .modal-tab-panel.active {
+            display: block
+        }
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Libro Tributario — Guatemala</h1>
+        <p class="page-subtitle">@meses[mes] @anio · Libro de ventas, compras, retenciones y resumen IVA</p>
+    </div>
+    <div class="page-actions">
+        <a href="/LibroTributario/ExportarLibroVentas?mes=@mes&anio=@anio" class="btn-secondary-app">
+            <i class="bi bi-file-earmark-excel"></i> Exportar Ventas CSV
+        </a>
+        <a href="/LibroTributario/ExportarLibroCompras?mes=@mes&anio=@anio" class="btn-secondary-app">
+            <i class="bi bi-file-earmark-excel"></i> Exportar Compras CSV
+        </a>
+    </div>
+</div>
+
+<!-- SELECTOR DE PERÍODO -->
+<div class="card" style="margin-bottom:16px;padding:12px 16px">
+    <form method="get" style="display:flex;gap:8px;align-items:center">
+        <select class="input-app" name="mes" style="width:150px">
+            @for (int m = 1; m <= 12; m++)
+            {
+                <option value="@m" selected="@(m == mes)">@meses[m]</option>
+            }
+        </select>
+        <input class="input-app" type="number" name="anio" value="@anio" style="width:90px" />
+        <button type="submit" class="btn-primary-app"><i class="bi bi-funnel"></i> Ver período</button>
+    </form>
+</div>
+
+<!-- RESUMEN IVA — CUADRO PRINCIPAL -->
+<div class="iva-resumen">
+    <div class="iva-card" style="border-left:3px solid #dc2626">
+        <div class="iva-label">IVA débito fiscal (ventas)</div>
+        <div class="iva-value" style="color:#dc2626">Q @ivaDebitoFiscal.ToString("N2")</div>
+        <div style="font-size:.75rem;color:var(--color-text-muted)">Total ventas: Q @ViewBag.TotalVentas.ToString("N2")</div>
+    </div>
+    <div class="iva-card" style="border-left:3px solid #16a34a">
+        <div class="iva-label">IVA crédito fiscal (compras)</div>
+        <div class="iva-value" style="color:#16a34a">Q @ivaCreditoFiscal.ToString("N2")</div>
+        <div style="font-size:.75rem;color:var(--color-text-muted)">Total compras: Q @ViewBag.TotalCompras.ToString("N2")</div>
+    </div>
+    <div class="iva-card" style="border-left:3px solid #d97706">
+        <div class="iva-label">Retenciones IVA practicadas</div>
+        <div class="iva-value" style="color:#d97706">Q @totalRetIVA.ToString("N2")</div>
+        <div style="font-size:.75rem;color:var(--color-text-muted)">ISR retenido: Q @totalRetISR.ToString("N2")</div>
+    </div>
+</div>
+
+<!-- CUADRO IVA A PAGAR -->
+<div class="card" style="margin-bottom:20px;padding:16px 20px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+            <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted)">CÁLCULO IVA A PAGAR — @meses[mes] @anio</div>
+            <div style="margin-top:10px;font-size:.875rem">
+                <div style="display:flex;justify-content:space-between;max-width:300px;padding:4px 0">
+                    <span>IVA débito fiscal</span><span style="font-weight:600">Q @ivaDebitoFiscal.ToString("N2")</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;max-width:300px;padding:4px 0;color:#16a34a">
+                    <span>(-) IVA crédito fiscal</span><span style="font-weight:600">Q @ivaCreditoFiscal.ToString("N2")</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;max-width:300px;padding:4px 0;color:#d97706">
+                    <span>(-) Retenciones IVA</span><span style="font-weight:600">Q @totalRetIVA.ToString("N2")</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;max-width:300px;padding:10px 0 0;border-top:2px solid var(--color-border);margin-top:6px">
+                    <span style="font-weight:700;font-size:1rem">IVA A PAGAR</span>
+                    <span style="font-weight:800;font-size:1.25rem;color:@(ivaAPagar > 0 ? "#dc2626" : "#16a34a")">
+                        Q @ivaAPagar.ToString("N2")
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div style="text-align:right">
+            <div style="font-size:.75rem;color:var(--color-text-muted);margin-bottom:4px">Formulario SAT</div>
+            <span style="font-size:1rem;font-weight:700;background:#eff6ff;color:#1d4ed8;padding:6px 14px;border-radius:2px">SAT-2046</span>
+            <div style="font-size:.75rem;color:var(--color-text-muted);margin-top:8px">Presentar antes del día 15</div>
+        </div>
+    </div>
+</div>
+
+<!-- TABS -->
+<div class="card">
+    <div style="border-bottom:1px solid var(--color-border)">
+        <div class="modal-tabs" style="margin:0;padding:0 16px">
+            <button class="modal-tab active" onclick="switchTabLt(event,'ltVentas')">
+                Libro de Ventas (@ventas.Count)
+            </button>
+            <button class="modal-tab" onclick="switchTabLt(event,'ltCompras')">
+                Libro de Compras (@compras.Count)
+            </button>
+            <button class="modal-tab" onclick="switchTabLt(event,'ltRetenciones')">
+                Retenciones (@retenciones.Count)
+            </button>
+        </div>
+    </div>
+
+    <!-- LIBRO DE VENTAS -->
+    <div id="ltVentas" class="modal-tab-panel active" style="overflow-x:auto">
+        @if (!ventas.Any())
+        {
+            <div class="empty-state"><i class="bi bi-receipt"></i><p>Sin ventas en el período.</p></div>
+        }
+        else
+        {
+            <table class="inner-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Serie/No.</th>
+                        <th>Autorización SAT</th>
+                        <th>NIT</th>
+                        <th>Cliente</th>
+                        <th style="text-align:right">Total</th>
+                        <th style="text-align:right;color:#16a34a">Base afecta</th>
+                        <th style="text-align:right;color:#dc2626">IVA</th>
+                        <th style="text-align:center">Estado FEL</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var v in ventas)
+                    {
+                        var baseAfecta = Math.Round(v.Total / 1.12m, 2);
+                        var iva = Math.Round(v.Total / 1.12m * 0.12m, 2);
+                        <tr>
+                            <td style="font-size:.8125rem">@v.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td style="font-family:monospace;font-size:.8125rem">
+                                @v.TipoDTE <span style="color:#9ca3af">@v.SerieDocumento/@v.NumeroDocumento</span>
+                            </td>
+                            <td style="font-family:monospace;font-size:.75rem;color:#0e7490;max-width:180px;overflow:hidden;text-overflow:ellipsis">
+                                @(v.NumeroAutorizacionSAT != null ? v.NumeroAutorizacionSAT[..Math.Min(20, v.NumeroAutorizacionSAT.Length)] + "..." : "—")
+                            </td>
+                            <td style="font-family:monospace;font-size:.8125rem">@(v.Cliente?.NIT ?? "CF")</td>
+                            <td style="font-size:.8125rem;font-weight:500">@(v.Cliente?.NombreComercial ?? "Consumidor Final")</td>
+                            <td style="text-align:right;font-weight:700">Q @v.Total.ToString("N2")</td>
+                            <td style="text-align:right;color:#16a34a">Q @baseAfecta.ToString("N2")</td>
+                            <td style="text-align:right;color:#dc2626;font-weight:600">Q @iva.ToString("N2")</td>
+                            <td style="text-align:center">
+                                @if (v.FELEmitida)
+                                {
+                                    <span class="badge-status badge-success">Certificado</span>
+                                }
+                                else
+                                {
+
+                                    <span class="badge-status badge-warning">Sin FEL</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr style="background:#f8f9fa;font-weight:700">
+                        <td colspan="5" style="text-align:right">TOTALES</td>
+                        <td style="text-align:right">Q @ventas.Sum(v => v.Total).ToString("N2")</td>
+                        <td style="text-align:right;color:#16a34a">Q @ventas.Sum(v => Math.Round(v.Total / 1.12m, 2)).ToString("N2")</td>
+                        <td style="text-align:right;color:#dc2626">Q @ventas.Sum(v => Math.Round(v.Total / 1.12m * 0.12m, 2)).ToString("N2")</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        }
+    </div>
+
+    <!-- LIBRO DE COMPRAS -->
+    <div id="ltCompras" class="modal-tab-panel" style="overflow-x:auto">
+        @if (!compras.Any())
+        {
+            <div class="empty-state"><i class="bi bi-bag-check"></i><p>Sin compras en el período.</p></div>
+        }
+        else
+        {
+            <table class="inner-table">
+                <thead>
+                    <tr>
+                        <th>F. Factura</th>
+                        <th>No. Factura</th>
+                        <th>NIT Proveedor</th>
+                        <th>Proveedor</th>
+                        <th>Régimen</th>
+                        <th style="text-align:right">Total</th>
+                        <th style="text-align:right;color:#16a34a">IVA deducible</th>
+                        <th style="text-align:right;color:#9ca3af">No deducible</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in compras)
+                    {
+                        bool esDeducible = c.Proveedor?.RegimenFiscal == "GENERAL";
+                        <tr style="@(!esDeducible ? "background:#fffef0" : "")">
+                            <td style="font-size:.8125rem">@c.FechaFacturaProveedor?.ToString("dd/MM/yyyy")</td>
+                            <td style="font-family:monospace;font-size:.8125rem">@c.NumeroFacturaProveedor</td>
+                            <td style="font-family:monospace;font-size:.8125rem">@c.Proveedor?.NIT</td>
+                            <td style="font-size:.8125rem;font-weight:500">@c.Proveedor?.NombreComercial</td>
+                            <td>
+                                <span class="metodo-badge" style="@(esDeducible ? "" : "background:#fffbeb;color:#d97706")">
+                                    @c.Proveedor?.RegimenFiscal
+                                </span>
+                            </td>
+                            <td style="text-align:right;font-weight:700">Q @c.Total.ToString("N2")</td>
+                            <td style="text-align:right;color:#16a34a;font-weight:@(esDeducible ? "700" : "400")">
+                                @(esDeducible ? "Q " + c.IVA.ToString("N2") : "—")
+                            </td>
+                            <td style="text-align:right;color:#9ca3af">
+                                @(!esDeducible ? "Q " + c.IVA.ToString("N2") : "—")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr style="background:#f8f9fa;font-weight:700">
+                        <td colspan="5" style="text-align:right">TOTALES</td>
+                        <td style="text-align:right">Q @compras.Sum(c => c.Total).ToString("N2")</td>
+                        <td style="text-align:right;color:#16a34a">Q @ivaCreditoFiscal.ToString("N2")</td>
+                        <td style="text-align:right;color:#9ca3af">Q @ViewBag.IVANoDeducible.ToString("N2")</td>
+                    </tr>
+                </tfoot>
+            </table>
+            <div class="alert-app warning" style="margin:12px 16px">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <div>Las facturas de proveedores <strong>pequeño contribuyente</strong> no generan crédito fiscal deducible de IVA. Solo aplica la retención del 5%.</div>
+            </div>
+        }
+    </div>
+
+    <!-- RETENCIONES -->
+    <div id="ltRetenciones" class="modal-tab-panel" style="overflow-x:auto">
+        @if (!retenciones.Any())
+        {
+            <div class="empty-state"><i class="bi bi-percent"></i><p>Sin retenciones en el período.</p></div>
+        }
+        else
+        {
+            <table class="inner-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>No. Constancia</th>
+                        <th>Tipo</th>
+                        <th>NIT Retenedor</th>
+                        <th>Nombre</th>
+                        <th style="text-align:right">Base</th>
+                        <th style="text-align:center">%</th>
+                        <th style="text-align:right;color:#dc2626">Retención</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in retenciones)
+                    {
+                        <tr>
+                            <td style="font-size:.8125rem">@r.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td style="font-family:monospace;font-size:.8125rem">@r.NumeroConstancia</td>
+                            <td>
+                                <span class="metodo-badge" style="background:@(r.TipoRetencion == "IVA" ? "#eff6ff" : "#fef2f2");color:@(r.TipoRetencion == "IVA" ? "#1d4ed8" : "#dc2626")">
+                                    @r.TipoRetencion
+                                </span>
+                            </td>
+                            <td style="font-family:monospace;font-size:.8125rem">@r.NitRetenedor</td>
+                            <td style="font-weight:500;font-size:.8125rem">@r.NombreRetenedor</td>
+                            <td style="text-align:right">Q @r.BaseRetencion.ToString("N2")</td>
+                            <td style="text-align:center">@r.PorcentajeRetencion%</td>
+                            <td style="text-align:right;font-weight:700;color:#dc2626">Q @r.MontoRetencion.ToString("N2")</td>
+                            <td>
+                                <span class="badge-status @(r.Estado == "EMITIDA" ? "badge-success" : "badge-neutral")">@r.Estado</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr style="background:#f8f9fa;font-weight:700">
+                        <td colspan="7" style="text-align:right">TOTAL RETENCIONES</td>
+                        <td style="text-align:right;color:#dc2626">Q @retenciones.Sum(r => r.MontoRetencion).ToString("N2")</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function switchTabLt(e, id) {
+            document.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('active'));
+            document.querySelectorAll('.modal-tab-panel').forEach(p=>p.classList.remove('active'));
+            e.target.classList.add('active');
+            document.getElementById(id)?.classList.add('active');
+        }
+    </script>
+}

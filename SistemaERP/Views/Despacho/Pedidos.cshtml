@@ -1,0 +1,755 @@
+﻿@{
+    ViewData["Title"] = "Pedidos y Despacho";
+    ViewData["Breadcrumb"] = "Ventas";
+    var pedidos   = (List<SistemaERP.Models.PedidoEncabezado>)ViewBag.Pedidos;
+    var clientes  = (List<SistemaERP.Models.Cliente>)ViewBag.Clientes;
+    var productos = (List<SistemaERP.Models.Producto>)ViewBag.Productos;
+    var listas    = (List<SistemaERP.Models.ListaPrecio>)ViewBag.Listas;
+    var vendedores= (List<SistemaERP.Models.ApplicationUser>)ViewBag.Vendedores;
+    var rutas     = (List<SistemaERP.Models.RutaEntrega>)ViewBag.Rutas;
+    var bodegas   = (List<SistemaERP.Models.Bodega>)ViewBag.Bodegas;
+    var kpis      = ViewBag.Kpis;
+    int total = ViewBag.Total; int page = ViewBag.Page; int pageSize = ViewBag.PageSize;
+    int totalPages=(int)Math.Ceiling((double)total/pageSize);
+    string qs=$"estado={ViewBag.Estado}&fecha={ViewBag.Fecha}";
+}
+<style>
+.ped-estado { display:inline-flex;align-items:center;gap:4px;font-size:.75rem;font-weight:600;padding:3px 10px;border-radius:20px; }
+.ped-estado::before{content:'';width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pe-INGRESADO{background:#f8fafc;color:#64748b}.pe-INGRESADO::before{background:#94a3b8}
+.pe-APROBADO{background:#f0fdf4;color:#16a34a}.pe-APROBADO::before{background:#16a34a}
+.pe-EN_PREPARACION{background:#ecfeff;color:#0891b2}.pe-EN_PREPARACION::before{background:#0891b2}
+.pe-LISTO_DESPACHO{background:#eff6ff;color:#2563eb}.pe-LISTO_DESPACHO::before{background:#2563eb}
+.pe-EN_RUTA{background:#fff7ed;color:#ea580c}.pe-EN_RUTA::before{background:#ea580c;animation:pulseRuta 1s infinite}
+.pe-ENTREGADO{background:#f0fdf4;color:#059669}.pe-ENTREGADO::before{background:#059669}
+.pe-NO_ENTREGADO{background:#fef2f2;color:#dc2626}.pe-NO_ENTREGADO::before{background:#dc2626}
+.pe-FACTURADO{background:#f5f3ff;color:#6d28d9}.pe-FACTURADO::before{background:#6d28d9}
+.pe-ANULADO{background:#f1f5f9;color:#64748b}.pe-ANULADO::before{background:#9ca3af}
+@@keyframes pulseRuta{0%,100%{opacity:1}50%{opacity:.4}}
+.pipeline-step{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0;min-width:80px}
+.pipeline-circle{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.875rem}
+.pipeline-label{font-size:.5625rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;text-align:center;color:var(--color-text-muted)}
+.modal-tabs{display:flex;gap:0;border-bottom:1px solid var(--color-border);margin:0 -20px 20px;padding:0 20px;overflow-x:auto}
+.modal-tab{padding:9px 14px;font-size:.8125rem;font-weight:500;color:var(--color-text-secondary);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.modal-tab.active{color:#0e7490;border-bottom-color:#0e7490;font-weight:600}
+.modal-tab-panel{display:none}.modal-tab-panel.active{display:block}
+.form-section{border:1px solid var(--color-border-light);border-radius:2px;padding:14px 16px;margin-bottom:14px}
+.form-section-title{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:12px}
+.form-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.inner-table{width:100%;border-collapse:collapse;font-size:.8125rem}
+.inner-table th{background:var(--color-border-light);padding:7px 10px;font-size:.6875rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);border-bottom:1px solid var(--color-border)}
+.inner-table td{padding:8px 10px;border-bottom:1px solid var(--color-border-light);vertical-align:middle}
+.inner-table tr:last-child td{border-bottom:none}
+.add-row-btn{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:500;color:#0e7490;background:none;border:none;cursor:pointer;padding:6px 0}
+.page-btn{width:30px;height:30px;border:1px solid var(--color-border);border-radius:2px;background:#fff;font-size:.8125rem;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-primary);text-decoration:none}
+.page-btn:hover,.page-btn.active{background:#0e7490;color:#fff;border-color:#0e7490}
+.hoja-ruta-item{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--color-border-light)}
+.hoja-ruta-item:last-child{border-bottom:none}
+.hoja-num{width:28px;height:28px;border-radius:50%;background:#0e7490;color:#fff;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0}
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Pedidos y Despacho</h1>
+        <p class="page-subtitle">Flujo completo: Pedido → Aprobación crédito → Preparación → Despacho → Entrega → Factura</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Despacho/Rutas" class="btn-secondary-app">
+            <i class="bi bi-truck"></i> Rutas del día
+        </a>
+        <button class="btn-primary-app" onclick="abrirCrearPedido()">
+            <i class="bi bi-plus-lg"></i> Nuevo Pedido
+        </button>
+    </div>
+</div>
+
+<!-- KPIs -->
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px">
+    @{
+        var kpiItems = new[]{
+            ("Ingresados","#64748b",kpis.ingresados),
+            ("Aprobados","#16a34a",kpis.aprobados),
+            ("En preparación","#0891b2",kpis.enPreparacion),
+            ("En ruta","#ea580c",kpis.enRuta),
+            ("Entregados hoy","#059669",kpis.entregados)
+        };
+    }
+    @foreach (var (label, color, cant) in kpiItems)
+    {
+        <div class="stat-card" style="border-left:3px solid @color">
+            <div class="stat-label">@label</div>
+            <div class="stat-value" style="font-size:1.5rem">@cant</div>
+        </div>
+    }
+</div>
+
+<!-- FILTROS -->
+<div class="card" style="margin-bottom:16px">
+    <form method="get" style="padding:12px 16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select class="input-app" name="estado" onchange="this.form.submit()" style="width:180px">
+                <option value="">Todos los estados</option>
+                @foreach (var e in new[]{"INGRESADO","APROBADO","EN_PREPARACION","LISTO_DESPACHO","EN_RUTA","ENTREGADO","NO_ENTREGADO","FACTURADO","ANULADO"})
+                { <option value="@e" selected="@(ViewBag.Estado==e)">@e.Replace("_"," ")</option> }
+            </select>
+            <input class="input-app" type="date" name="fecha" value="@ViewBag.Fecha" style="width:140px" onchange="this.form.submit()" />
+            <button type="submit" class="btn-primary-app"><i class="bi bi-funnel"></i> Filtrar</button>
+            <a href="/Despacho/Pedidos" class="btn-secondary-app"><i class="bi bi-x"></i> Limpiar</a>
+            <span style="font-size:.8125rem;color:var(--color-text-muted)">@total pedido(s)</span>
+        </div>
+    </form>
+</div>
+
+<!-- TABLA PEDIDOS -->
+<div class="card">
+    <div class="table-wrap">
+        @if (!pedidos.Any())
+        {
+            <div class="empty-state"><i class="bi bi-clipboard-check"></i><p>Sin pedidos con los filtros aplicados.</p>
+                <button class="btn-primary-app" onclick="abrirCrearPedido()" style="margin-top:12px"><i class="bi bi-plus-lg"></i> Crear primer pedido</button>
+            </div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>No. Pedido</th>
+                        <th>Cliente</th>
+                        <th>Fecha</th>
+                        <th>Entrega prometida</th>
+                        <th>Productos</th>
+                        <th style="text-align:right">Total</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center;width:180px">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in pedidos)
+                    {
+                        <tr id="rowPed-@p.Id">
+                            <td style="font-weight:700;font-family:monospace">@p.NumeroPedido</td>
+                            <td>
+                                <div style="font-weight:500">@p.Cliente?.NombreComercial</div>
+                                <div style="font-size:.75rem;font-family:monospace;color:#9ca3af">@p.Cliente?.NIT</div>
+                            </td>
+                            <td style="font-size:.8125rem">@p.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td style="font-size:.8125rem">@(p.FechaEntregaPromesa?.ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td style="font-size:.8125rem">@p.Detalles.Count línea(s)</td>
+                            <td style="text-align:right;font-weight:700">Q @p.Total.ToString("N2")</td>
+                            <td style="text-align:center">
+                                <span class="ped-estado pe-@p.Estado">@p.Estado.Replace("_"," ")</span>
+                            </td>
+                            <td style="text-align:center">
+                                <div style="display:flex;gap:3px;justify-content:center;flex-wrap:wrap">
+                                    <button class="btn-icon-app" title="Ver detalle" onclick="verDetallePedido(@p.Id)">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                    @if (p.Estado == "INGRESADO")
+                                    {
+                                        <button class="btn-icon-app" title="Aprobar crédito" onclick="aprobarCredito(@p.Id,'CREDITO')">
+                                            <i class="bi bi-check-circle" style="color:#16a34a"></i>
+                                        </button>
+                                    }
+                                    @if (p.Estado == "APROBADO")
+                                    {
+                                        <button class="btn-icon-app" title="Generar orden de despacho" onclick="abrirGenDespacho(@p.Id)">
+                                            <i class="bi bi-box-seam" style="color:#0891b2"></i>
+                                        </button>
+                                    }
+                                    @if (p.Estado == "ENTREGADO")
+                                    {
+                                        <button class="btn-icon-app" title="Facturar" onclick="facturarPedido(@p.Id)">
+                                            <i class="bi bi-receipt" style="color:#6d28d9"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--color-border);font-size:.8125rem;color:var(--color-text-muted)">
+                <span>Mostrando @((page-1)*pageSize+1)–@(Math.Min(page*pageSize,total)) de @total</span>
+                <div style="display:flex;gap:4px">
+                    @if(page>1){<a class="page-btn" href="?page=@(page-1)&@qs"><i class="bi bi-chevron-left"></i></a>}
+                    @for(int i=Math.Max(1,page-2);i<=Math.Min(totalPages,page+2);i++){<a class="page-btn @(i==page?"active":"")" href="?page=@i&@qs">@i</a>}
+                    @if(page<totalPages){<a class="page-btn" href="?page=@(page+1)&@qs"><i class="bi bi-chevron-right"></i></a>}
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- MODAL CREAR PEDIDO -->
+<div class="modal fade" id="modalCrearPed" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-clipboard-plus me-2" style="color:#0e7490"></i>Nuevo Pedido</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="form-section">
+                    <div class="form-section-title">Encabezado</div>
+                    <div class="form-grid-3">
+                        <div>
+                            <label class="lbl">Cliente *</label>
+                            <select class="input-app" id="pedClienteId" onchange="verificarCreditoCliente()">
+                                <option value="0">Seleccionar...</option>
+                                @foreach (var c in clientes)
+                                { <option value="@c.Id" data-credito="@c.TieneCredito.ToString().ToLower()" data-limite="@c.LimiteCredito" data-saldo="@c.SaldoPendiente" data-estado="@c.EstadoCredito">@c.NombreComercial</option> }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Vendedor</label>
+                            <select class="input-app" id="pedVendedorId">
+                                <option value="0">— Sin asignar —</option>
+                                @foreach (var v in vendedores)
+                                { <option value="@v.Id">@v.NombreCompleto</option> }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Lista de precio</label>
+                            <select class="input-app" id="pedListaId">
+                                @foreach (var l in listas)
+                                { <option value="@l.Id">@l.Nombre</option> }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-grid-3" style="margin-top:10px">
+                        <div>
+                            <label class="lbl">Tipo de venta</label>
+                            <select class="input-app" id="pedTipoVenta">
+                                <option value="CREDITO">Crédito</option>
+                                <option value="CONTADO">Contado</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Fecha entrega prometida</label>
+                            <input class="input-app" type="date" id="pedFechaEntrega" />
+                        </div>
+                        <div>
+                            <label class="lbl">Observaciones</label>
+                            <input class="input-app" id="pedObs" placeholder="Instrucciones especiales..." />
+                        </div>
+                    </div>
+                    <div id="alertaCreditoCliente" style="display:none;margin-top:10px"></div>
+                </div>
+
+                <!-- Items -->
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                    <span style="font-size:.875rem;font-weight:600">Productos del pedido</span>
+                    <button type="button" class="btn-primary-app" onclick="agregarLineaPed()" style="padding:6px 12px;font-size:.8125rem">
+                        <i class="bi bi-plus"></i> Agregar
+                    </button>
+                </div>
+                <table class="inner-table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th style="width:90px;text-align:center">Cantidad</th>
+                            <th style="width:110px;text-align:right">Precio</th>
+                            <th style="width:80px;text-align:right">Desc.%</th>
+                            <th style="width:110px;text-align:right">Total</th>
+                            <th style="width:28px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="bodyPed"></tbody>
+                </table>
+                <button type="button" class="add-row-btn" onclick="agregarLineaPed()" style="margin-top:8px">
+                    <i class="bi bi-plus-circle"></i> Agregar línea
+                </button>
+
+                <!-- Totales -->
+                <div style="display:flex;justify-content:flex-end;margin-top:16px">
+                    <div style="background:#f8f9fa;border:1px solid var(--color-border);border-radius:2px;padding:12px 20px;min-width:240px">
+                        <div style="display:flex;justify-content:space-between;font-size:.875rem;padding:3px 0">
+                            <span style="color:var(--color-text-muted)">Subtotal</span>
+                            <span id="pedSubtotal">Q 0.00</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;font-size:.875rem;padding:3px 0">
+                            <span style="color:var(--color-text-muted)">IVA</span>
+                            <span id="pedIVA">Q 0.00</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;font-size:1.125rem;font-weight:700;padding:8px 0 0;border-top:1px solid var(--color-border);margin-top:4px">
+                            <span>Total</span>
+                            <span id="pedTotal" style="color:#0e7490">Q 0.00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarPedido()">
+                    <i class="bi bi-floppy"></i> Crear Pedido
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DETALLE PEDIDO -->
+<div class="modal fade" id="modalDetallePed" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-clipboard-check me-2"></i>Detalle Pedido</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detallePedBody">
+                <div class="empty-state"><div class="spinner-border text-secondary"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL GENERAR DESPACHO -->
+<div class="modal fade" id="modalGenDespacho" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-box-seam me-2" style="color:#0891b2"></i>Generar Orden de Despacho</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="gdPedidoId"/>
+                <div class="alert-app info" style="margin-bottom:14px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>El sistema calculará la <strong>ruta de picking optimizada</strong> basándose en las ubicaciones de los productos en bodega.</div>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label class="lbl">Bodega de despacho *</label>
+                    <select class="input-app" id="gdBodegaId">
+                        @foreach (var b in bodegas)
+                        { <option value="@b.Id">@b.Nombre</option> }
+                    </select>
+                </div>
+                <div>
+                    <label class="lbl">Asignar a ruta (opcional)</label>
+                    <select class="input-app" id="gdRutaId">
+                        <option value="0">— Sin ruta —</option>
+                        @foreach (var r in rutas)
+                        { <option value="@r.Id">@r.Nombre</option> }
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="confirmarGenDespacho()">
+                    <i class="bi bi-send"></i> Generar orden de despacho
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ORDEN DESPACHO / PICKING -->
+<div class="modal fade" id="modalPicking" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-truck me-2" style="color:#0e7490"></i>Orden de Despacho — <span id="pickNumero"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="pickOrdenId"/>
+                <div class="alert-app info" style="margin-bottom:14px">
+                    <i class="bi bi-lightbulb"></i>
+                    <div><strong>Ruta de picking optimizada</strong> — Recoge en este orden para minimizar el recorrido en bodega. Confirma cada artículo al tomarlo.</div>
+                </div>
+                <table class="inner-table" id="tblPicking">
+                    <thead>
+                        <tr>
+                            <th style="width:30px">#</th>
+                            <th>Producto</th>
+                            <th>Ubicación</th>
+                            <th style="text-align:center">Solicitado</th>
+                            <th style="text-align:center">A despachar</th>
+                            <th style="text-align:center">Confirmar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bodyPicking"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn-primary-app" onclick="confirmarEntregaModal()">
+                    <i class="bi bi-check-circle"></i> Confirmar entrega al cliente
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CONFIRMAR ENTREGA -->
+<div class="modal fade" id="modalEntrega" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-check-circle me-2" style="color:#16a34a"></i>Confirmar Entrega</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="entOrdenId"/>
+                <div style="margin-bottom:14px">
+                    <label class="lbl">¿La entrega fue exitosa?</label>
+                    <div style="display:flex;gap:8px;margin-top:6px">
+                        <button type="button" class="btn-primary-app" id="btnEntregado" onclick="setEntregado(true)"
+                                style="flex:1;justify-content:center">
+                            <i class="bi bi-check-circle-fill"></i> Sí, entregado
+                        </button>
+                        <button type="button" class="btn-danger-app" id="btnNoEntregado" onclick="setEntregado(false)"
+                                style="flex:1;justify-content:center">
+                            <i class="bi bi-x-circle-fill"></i> No entregado
+                        </button>
+                    </div>
+                </div>
+                <div id="bloqMotivo" style="display:none">
+                    <label class="lbl">Motivo de no entrega *</label>
+                    <select class="input-app" id="entMotivo">
+                        <option value="">Seleccionar...</option>
+                        <option value="Cliente no se encontraba">Cliente no se encontraba</option>
+                        <option value="Dirección incorrecta">Dirección incorrecta</option>
+                        <option value="Cliente rechazó la entrega">Cliente rechazó la entrega</option>
+                        <option value="Producto dañado en tránsito">Producto dañado en tránsito</option>
+                        <option value="Otro motivo">Otro motivo</option>
+                    </select>
+                </div>
+                <div id="bloqFirma" style="display:none;margin-top:10px">
+                    <label class="lbl">Firma del cliente (área de firma)</label>
+                    <canvas id="canvasFirma" width="380" height="120"
+                            style="border:1px solid var(--color-border);border-radius:2px;cursor:crosshair;width:100%"></canvas>
+                    <button type="button" onclick="limpiarFirma()" class="btn-secondary-app" style="margin-top:6px;padding:4px 10px;font-size:.75rem">
+                        <i class="bi bi-eraser"></i> Limpiar firma
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" id="btnConfEntrega" onclick="procesarEntrega()" disabled>
+                    <i class="bi bi-floppy"></i> Registrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+let pedRow=0, pedItems=[], entregado=null, firmaCanvas=null, firmaCtx=null, firmaDibujando=false;
+
+async function post(url, d) {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+    return r.json();
+}
+function switchTab(e, id) {
+    const w = e.target.closest('.modal-body');
+    w.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('active'));
+    w.querySelectorAll('.modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById(id)?.classList.add('active');
+}
+
+// ── Crear pedido ───────────────────────────────────────────
+function abrirCrearPedido() {
+    pedRow=0; pedItems=[];
+    document.getElementById('bodyPed').innerHTML='';
+    document.getElementById('pedClienteId').value='0';
+    document.getElementById('pedObs').value='';
+    document.getElementById('alertaCreditoCliente').style.display='none';
+    const mañana = new Date(); mañana.setDate(mañana.getDate()+1);
+    document.getElementById('pedFechaEntrega').value = mañana.toISOString().split('T')[0];
+    agregarLineaPed();
+    new bootstrap.Modal(document.getElementById('modalCrearPed')).show();
+}
+
+function verificarCreditoCliente() {
+    const sel   = document.getElementById('pedClienteId');
+    const opt   = sel.options[sel.selectedIndex];
+    const estado = opt.dataset.estado;
+    const limite = parseFloat(opt.dataset.limite)||0;
+    const saldo  = parseFloat(opt.dataset.saldo)||0;
+    const div    = document.getElementById('alertaCreditoCliente');
+    if (!sel.value || sel.value==='0') { div.style.display='none'; return; }
+    if (estado === 'BLOQUEADO_TOTAL') {
+        div.style.display='flex';
+        div.innerHTML='<div class="alert-app danger"><i class="bi bi-x-circle-fill"></i><div><strong>Cliente bloqueado totalmente.</strong> No se puede crear pedidos para este cliente.</div></div>';
+    } else if (estado === 'BLOQUEADO_PARCIAL') {
+        div.style.display='flex';
+        div.innerHTML='<div class="alert-app warning"><i class="bi bi-exclamation-triangle-fill"></i><div>Cliente bloqueado para crédito. Solo puede comprar al contado.</div></div>';
+    } else {
+        div.style.display='flex';
+        div.innerHTML=`<div class="alert-app info"><i class="bi bi-credit-card"></i><div>Límite crédito: <strong>Q ${limite.toFixed(2)}</strong> · Saldo: <strong>Q ${saldo.toFixed(2)}</strong> · Disponible: <strong style="color:#16a34a">Q ${(limite-saldo).toFixed(2)}</strong></div></div>`;
+    }
+}
+
+function agregarLineaPed() {
+    const idx = pedRow++;
+    pedItems.push({ productoId:0, cantidad:1, precioUnitario:0, porcentajeDescuento:0 });
+    const tbody = document.getElementById('bodyPed');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td>
+            <select class="input-app" style="font-size:.8125rem;padding:5px 8px"
+                    onchange="pedItems[${idx}].productoId=parseInt(this.value);calcLineaPed(${idx})">
+                <option value="0">Seleccionar...</option>
+                @foreach(var p in productos)
+                { <option value="@p.Id">@p.Nombre (@p.Codigo)</option> }
+            </select>
+        </td>
+        <td><input class="input-app" type="number" step="0.01" value="1"
+                   style="width:80px;font-size:.8125rem;padding:5px 8px;text-align:center"
+                   oninput="pedItems[${idx}].cantidad=parseFloat(this.value)||0;calcLineaPed(${idx})"/></td>
+        <td><div style="position:relative"><span style="position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:.75rem;color:var(--color-text-muted)">Q</span>
+            <input class="input-app" type="number" step="0.01" value="0"
+                   style="width:100px;font-size:.8125rem;padding:5px 8px 5px 18px;text-align:right"
+                   oninput="pedItems[${idx}].precioUnitario=parseFloat(this.value)||0;calcLineaPed(${idx})"/>
+        </div></td>
+        <td><div style="position:relative"><span style="position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:.75rem;color:var(--color-text-muted)">%</span>
+            <input class="input-app" type="number" step="0.01" value="0"
+                   style="width:75px;font-size:.8125rem;padding:5px 22px 5px 8px;text-align:right"
+                   oninput="pedItems[${idx}].porcentajeDescuento=parseFloat(this.value)||0;calcLineaPed(${idx})"/>
+        </div></td>
+        <td style="text-align:right;font-weight:600" id="totalPed-${idx}">Q 0.00</td>
+        <td><button class="btn-icon-app" style="width:26px;height:26px" onclick="pedItems[${idx}]=null;this.closest('tr').remove();calcTotalesPed()" type="button">
+            <i class="bi bi-trash" style="color:#dc2626;font-size:.75rem"></i>
+        </button></td>`;
+    tbody.appendChild(tr);
+}
+
+function calcLineaPed(idx) {
+    const i = pedItems[idx]; if (!i) return;
+    const base = i.cantidad * i.precioUnitario;
+    const desc = base * (i.porcentajeDescuento/100);
+    const neto = base - desc;
+    i.total = neto + neto*0.12;
+    const el = document.getElementById(`totalPed-${idx}`);
+    if (el) el.textContent = 'Q ' + i.total.toFixed(2);
+    calcTotalesPed();
+}
+
+function calcTotalesPed() {
+    const act = pedItems.filter(i=>i!==null);
+    const sub = act.reduce((s,i)=>s+i.cantidad*i.precioUnitario*(1-i.porcentajeDescuento/100),0);
+    const iva = sub*0.12;
+    document.getElementById('pedSubtotal').textContent = 'Q '+sub.toFixed(2);
+    document.getElementById('pedIVA').textContent      = 'Q '+iva.toFixed(2);
+    document.getElementById('pedTotal').textContent    = 'Q '+(sub+iva).toFixed(2);
+}
+
+async function guardarPedido() {
+    const clienteId = parseInt(document.getElementById('pedClienteId').value)||0;
+    if (!clienteId) { showToast('Selecciona un cliente.','warning'); return; }
+    const items = pedItems.filter(i=>i!==null&&i.productoId>0&&i.cantidad>0&&i.precioUnitario>0);
+    if (!items.length) { showToast('Agrega al menos un producto.','warning'); return; }
+
+    const dto = {
+        ClienteId: clienteId,
+        VendedorId: parseInt(document.getElementById('pedVendedorId').value)||0,
+        ListaPrecioId: parseInt(document.getElementById('pedListaId').value)||1,
+        TipoVenta: document.getElementById('pedTipoVenta').value,
+        Observaciones: document.getElementById('pedObs').value,
+        FechaEntregaPromesa: document.getElementById('pedFechaEntrega').value||null,
+        Items: items.map(i=>({ ProductoId:i.productoId, Cantidad:i.cantidad, PrecioUnitario:i.precioUnitario, PorcentajeDescuento:i.porcentajeDescuento }))
+    };
+
+    const r = await post('/Despacho/CrearPedido', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalCrearPed'))?.hide();
+        showToast(`Pedido ${r.numero} creado.`,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+
+// ── Ver detalle ────────────────────────────────────────────
+async function verDetallePedido(id) {
+    document.getElementById('detallePedBody').innerHTML='<div class="empty-state"><div class="spinner-border text-secondary"></div></div>';
+    new bootstrap.Modal(document.getElementById('modalDetallePed')).show();
+    const d = await (await fetch(`/Despacho/DetallePedido?id=${id}`)).json();
+
+    document.getElementById('detallePedBody').innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:14px">
+            <div>
+                <table style="width:100%;font-size:.875rem">
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Pedido</td><td style="font-weight:700;font-family:monospace">${d.numeroPedido}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Cliente</td><td style="font-weight:600">${d.cliente}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">NIT</td><td style="font-family:monospace">${d.nit}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Fecha</td><td>${d.fecha}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Entrega prom.</td><td>${d.fechaPromesa??'—'}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Estado</td><td><span class="ped-estado pe-${d.estado}">${d.estado.replace(/_/g,' ')}</span></td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Aprobado crédito</td><td>${d.aprobadoCredito??'—'}</td></tr>
+                </table>
+            </div>
+            <div style="background:#f8f9fa;border:1px solid var(--color-border);border-radius:2px;padding:14px">
+                <div style="display:flex;justify-content:space-between;padding:3px 0;font-size:.875rem"><span>Subtotal</span><span>Q ${d.subtotal.toFixed(2)}</span></div>
+                <div style="display:flex;justify-content:space-between;padding:3px 0;font-size:.875rem"><span>IVA</span><span>Q ${d.iVA.toFixed(2)}</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:1.125rem;font-weight:700;padding:8px 0 0;border-top:1px solid var(--color-border);margin-top:4px">
+                    <span>Total</span><span style="color:#0e7490">Q ${d.total.toFixed(2)}</span>
+                </div>
+            </div>
+        </div>
+        <table class="inner-table" style="margin-bottom:14px">
+            <thead><tr><th>Producto</th><th style="text-align:center">Cantidad</th><th style="text-align:right">Precio</th><th style="text-align:right">Total</th></tr></thead>
+            <tbody>
+                ${d.detalles.map(det=>`<tr>
+                    <td style="font-weight:500">${det.nombre}</td>
+                    <td style="text-align:center">${det.cantidad} ${det.um}</td>
+                    <td style="text-align:right">Q ${det.precioUnitario.toFixed(2)}</td>
+                    <td style="text-align:right;font-weight:700">Q ${det.total.toFixed(2)}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>
+        ${d.ordenes.length ? `
+        <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:6px">Órdenes de despacho</div>
+        ${d.ordenes.map((o,i)=>`
+            <div class="hoja-ruta-item">
+                <div class="hoja-num">${i+1}</div>
+                <div style="flex:1">
+                    <div style="font-weight:600">${o.numeroOrden}</div>
+                    <div style="font-size:.8125rem;color:var(--color-text-muted)">${o.ruta??'Sin ruta'} · ${o.estado}</div>
+                    ${o.motivoNoEntrega ? `<div style="font-size:.8125rem;color:#dc2626">Motivo: ${o.motivoNoEntrega}</div>` : ''}
+                </div>
+                ${o.estado==='LISTO'||o.estado==='EN_RUTA'
+                    ? `<button class="btn-secondary-app" onclick="abrirPicking(${o.id},'${o.numeroOrden}')" style="padding:5px 10px;font-size:.75rem">
+                           <i class="bi bi-truck"></i> Gestionar
+                       </button>`
+                    : ''}
+            </div>`).join('')}
+        ` : ''}
+        ${d.observaciones ? `<div class="alert-app info" style="margin-top:10px"><i class="bi bi-chat-text"></i><div>${d.observaciones}</div></div>` : ''}`;
+}
+
+// ── Aprobar crédito ────────────────────────────────────────
+async function aprobarCredito(id, tipoVenta) {
+    showConfirm({
+        title: 'Aprobar crédito del pedido',
+        msg: 'Se validará el crédito del cliente y el pedido pasará a estado APROBADO para preparación.',
+        type: 'warning', btnText: 'Aprobar',
+        onConfirm: async () => {
+            const r = await post('/Despacho/AprobarCredito',{ PedidoId:id, AutorizacionEspecial:false, TipoVenta:tipoVenta });
+            if (r.ok) { showToast(r.msg,'success'); setTimeout(()=>location.reload(),700); }
+            else if (r.requiereAutorizacion) {
+                showConfirm({ title:'Límite excedido', msg:r.msg+' ¿Autorización especial?', type:'warning', btnText:'Autorizar',
+                    onConfirm: async () => {
+                        const r2 = await post('/Despacho/AprobarCredito',{PedidoId:id,AutorizacionEspecial:true,TipoVenta:tipoVenta});
+                        if(r2.ok){showToast(r2.msg,'success');setTimeout(()=>location.reload(),700);}
+                    }
+                });
+            } else showToast(r.msg,'danger');
+        }
+    });
+}
+
+// ── Generar despacho ───────────────────────────────────────
+function abrirGenDespacho(id) {
+    document.getElementById('gdPedidoId').value=id;
+    new bootstrap.Modal(document.getElementById('modalGenDespacho')).show();
+}
+
+async function confirmarGenDespacho() {
+    const dto = {
+        PedidoId: parseInt(document.getElementById('gdPedidoId').value),
+        BodegaId: parseInt(document.getElementById('gdBodegaId').value)||1,
+        RutaId:   parseInt(document.getElementById('gdRutaId').value)||0
+    };
+    const r = await post('/Despacho/GenerarOrdenDespacho', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalGenDespacho'))?.hide();
+        showToast(`Orden ${r.numero} generada. Ruta de picking calculada.`,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+
+// ── Picking ────────────────────────────────────────────────
+async function abrirPicking(ordenId, numero) {
+    document.getElementById('pickOrdenId').value=ordenId;
+    document.getElementById('pickNumero').textContent=numero;
+    new bootstrap.Modal(document.getElementById('modalPicking')).show();
+
+    // Cargar detalle de la orden
+    const r = await fetch(`/Despacho/DetallePedido?id=0`); // placeholder
+    // Usar datos locales del detalle ya cargado si están disponibles
+    document.getElementById('bodyPicking').innerHTML = `
+        <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--color-text-muted)">
+            Cargando ítems de la orden...
+        </td></tr>`;
+}
+
+function confirmarEntregaModal() {
+    const ordenId = document.getElementById('pickOrdenId').value;
+    document.getElementById('entOrdenId').value = ordenId;
+    entregado = null;
+    document.getElementById('bloqMotivo').style.display='none';
+    document.getElementById('bloqFirma').style.display='none';
+    document.getElementById('btnConfEntrega').disabled=true;
+    bootstrap.Modal.getInstance(document.getElementById('modalPicking'))?.hide();
+    new bootstrap.Modal(document.getElementById('modalEntrega')).show();
+    initFirma();
+}
+
+// ── Firma digital ──────────────────────────────────────────
+function initFirma() {
+    firmaCanvas = document.getElementById('canvasFirma');
+    firmaCtx    = firmaCanvas?.getContext('2d');
+    if (!firmaCtx) return;
+    firmaCtx.strokeStyle = '#111827';
+    firmaCtx.lineWidth   = 2;
+    firmaCtx.lineCap     = 'round';
+    firmaCanvas.onmousedown = e => { firmaDibujando=true; firmaCtx.beginPath(); const pos=getPos(e); firmaCtx.moveTo(pos.x,pos.y); };
+    firmaCanvas.onmousemove = e => { if(!firmaDibujando) return; const pos=getPos(e); firmaCtx.lineTo(pos.x,pos.y); firmaCtx.stroke(); };
+    firmaCanvas.onmouseup = firmaCanvas.onmouseleave = () => firmaDibujando=false;
+    // Touch
+    firmaCanvas.ontouchstart = e => { e.preventDefault(); const t=e.touches[0]; firmaCanvas.onmousedown({offsetX:t.clientX-firmaCanvas.getBoundingClientRect().left,offsetY:t.clientY-firmaCanvas.getBoundingClientRect().top}); };
+    firmaCanvas.ontouchmove  = e => { e.preventDefault(); const t=e.touches[0]; firmaCanvas.onmousemove({offsetX:t.clientX-firmaCanvas.getBoundingClientRect().left,offsetY:t.clientY-firmaCanvas.getBoundingClientRect().top}); };
+    firmaCanvas.ontouchend   = () => firmaDibujando=false;
+}
+function getPos(e) { return { x: e.offsetX * firmaCanvas.width / firmaCanvas.clientWidth, y: e.offsetY * firmaCanvas.height / firmaCanvas.clientHeight }; }
+function limpiarFirma() { firmaCtx?.clearRect(0,0,firmaCanvas.width,firmaCanvas.height); }
+
+function setEntregado(val) {
+    entregado = val;
+    document.getElementById('btnConfEntrega').disabled = false;
+    document.getElementById('bloqMotivo').style.display = val ? 'none' : 'block';
+    document.getElementById('bloqFirma').style.display  = val ? 'block' : 'none';
+    document.getElementById('btnEntregado').style.opacity   = val ? '1' : '0.5';
+    document.getElementById('btnNoEntregado').style.opacity = val ? '0.5' : '1';
+}
+
+async function procesarEntrega() {
+    if (entregado === null) { showToast('Selecciona si fue entregado o no.','warning'); return; }
+    const dto = {
+        OrdenId: parseInt(document.getElementById('entOrdenId').value),
+        Entregado: entregado,
+        MotivoNoEntrega: entregado ? null : document.getElementById('entMotivo').value,
+        FirmaBase64: entregado && firmaCanvas ? firmaCanvas.toDataURL('image/png') : null
+    };
+    if (!entregado && !dto.MotivoNoEntrega) { showToast('Selecciona el motivo.','warning'); return; }
+
+    const r = await post('/Despacho/ConfirmarEntrega', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalEntrega'))?.hide();
+        showToast(r.msg,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+
+async function facturarPedido(id) {
+    showConfirm({
+        title: '¿Facturar este pedido?',
+        msg: 'Se generará la factura FEL para el pedido entregado. El estado cambiará a FACTURADO.',
+        type: 'warning', btnText: 'Facturar',
+        onConfirm: () => {
+            // Redirigir a facturación con el pedidoId
+            window.location.href = `/Facturacion?pedidoId=${id}`;
+        }
+    });
+}
+</script>
+}

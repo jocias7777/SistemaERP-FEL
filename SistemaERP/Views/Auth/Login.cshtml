@@ -1,0 +1,280 @@
+﻿@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SistemaERP GT — Acceso</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f8f9fa;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .login-wrapper {
+            width: 100%;
+            max-width: 460px;
+            border-radius: 2px;
+            overflow: hidden;
+            box-shadow: 0 4px 32px rgba(0,0,0,0.10);
+            background: #fff;
+            border: 1px solid #e5e7eb;
+        }
+
+        .login-top {
+            padding: 36px 48px 28px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .login-logo-icon {
+            width: 36px;
+            height: 36px;
+            background: #111827;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+            .login-logo-icon i {
+                color: #fff;
+                font-size: 1.125rem;
+            }
+
+        .login-top-text h1 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #111827;
+            margin: 0;
+        }
+
+        .login-top-text span {
+            font-size: 0.75rem;
+            color: #9ca3af;
+        }
+
+        .login-form-panel {
+            padding: 40px 48px 44px;
+        }
+
+            .login-form-panel h2 {
+                font-size: 1.375rem;
+                font-weight: 700;
+                color: #111827;
+                margin-bottom: 4px;
+            }
+
+            .login-form-panel .subtitle {
+                font-size: 0.875rem;
+                color: #6b7280;
+                margin-bottom: 32px;
+            }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+            .form-group label {
+                display: block;
+                font-size: 0.8125rem;
+                font-weight: 500;
+                color: #374151;
+                margin-bottom: 6px;
+            }
+
+        .input-wrap {
+            position: relative;
+        }
+
+            .input-wrap i {
+                position: absolute;
+                left: 11px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: #9ca3af;
+                font-size: 1rem;
+                pointer-events: none;
+            }
+
+            .input-wrap input {
+                width: 100%;
+                border: 1px solid #d1d5db;
+                border-radius: 2px;
+                padding: 9px 12px 9px 34px;
+                font-size: 0.875rem;
+                font-family: 'Inter', sans-serif;
+                color: #111827;
+                outline: none;
+                transition: border-color .15s, box-shadow .15s;
+            }
+
+                .input-wrap input:focus {
+                    border-color: #0e7490;
+                    box-shadow: 0 0 0 3px rgba(14,116,144,.1);
+                }
+
+            .input-wrap .eye-btn {
+                position: absolute;
+                right: 10px;
+                top: 50%;
+                transform: translateY(-50%);
+                background: none;
+                border: none;
+                color: #9ca3af;
+                cursor: pointer;
+                padding: 2px;
+                font-size: .9rem;
+            }
+
+        .remember-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+            .remember-row label {
+                font-size: 0.8125rem;
+                color: #6b7280;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+        .btn-login {
+            background: #0e7490;
+            color: #fff;
+            border: none;
+            border-radius: 2px;
+            padding: 11px;
+            font-size: 0.9375rem;
+            font-weight: 500;
+            width: 100%;
+            cursor: pointer;
+            transition: background .15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+            .btn-login:hover {
+                background: #0c657d;
+            }
+
+        .alert-error {
+            background: #fef2f2;
+            border-left: 3px solid #dc2626;
+            border-radius: 2px;
+            padding: 10px 14px;
+            color: #991b1b;
+            font-size: 0.8125rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .login-footer-text {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #9ca3af;
+            padding: 16px 48px 20px;
+            border-top: 1px solid #e5e7eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-wrapper">
+        <div class="login-top">
+            <div class="login-logo-icon"><i class="bi bi-grid-1x2"></i></div>
+            <div class="login-top-text">
+                <h1>SistemaERP GT</h1>
+                <span>Sistema de Gestión Empresarial · Guatemala</span>
+            </div>
+        </div>
+
+        <div class="login-form-panel">
+            <h2>Iniciar sesión</h2>
+            <p class="subtitle">Ingresa tus credenciales para acceder al sistema</p>
+
+            @if (ViewBag.Error != null)
+            {
+                <div class="alert-error">
+                    <i class="bi bi-exclamation-circle-fill"></i>
+                    @ViewBag.Error
+                </div>
+            }
+
+            <form method="post" action="/Auth/Login">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ReturnUrl" value="@ViewBag.ReturnUrl" />
+
+                <div class="form-group">
+                    <label>Correo electrónico</label>
+                    <div class="input-wrap">
+                        <i class="bi bi-envelope"></i>
+                        <input type="email" name="Email" placeholder="usuario@empresa.com.gt" required autocomplete="email" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Contraseña</label>
+                    <div class="input-wrap">
+                        <i class="bi bi-lock"></i>
+                        <input type="password" name="Password" id="inputPassword" placeholder="••••••••" required autocomplete="current-password" />
+                        <button type="button" class="eye-btn" onclick="togglePwd()">
+                            <i class="bi bi-eye" id="eyeIcon"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="remember-row">
+                    <label>
+                        <input type="checkbox" name="Recordar" />
+                        Mantener sesión
+                    </label>
+                </div>
+
+                <button type="submit" class="btn-login">
+                    <i class="bi bi-box-arrow-in-right"></i>
+                    Acceder al sistema
+                </button>
+            </form>
+        </div>
+
+        <div class="login-footer-text">
+            © @DateTime.Now.Year SistemaERP · Guatemala · Todos los derechos reservados
+        </div>
+    </div>
+    <script>
+        function togglePwd() {
+            const i = document.getElementById('inputPassword');
+            const icon = document.getElementById('eyeIcon');
+            if (i.type === 'password') { i.type = 'text'; icon.className = 'bi bi-eye-slash'; }
+            else { i.type = 'password'; icon.className = 'bi bi-eye'; }
+        }
+    </script>
+</body>
+</html>

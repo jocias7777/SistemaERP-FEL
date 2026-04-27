@@ -1,0 +1,800 @@
+﻿@{
+    ViewData["Title"] = "Órdenes de Compra";
+    ViewData["Breadcrumb"] = "Compras";
+    var ordenes     = (List<SistemaERP.Models.CompraEncabezado>)ViewBag.Ordenes;
+    var proveedores = (List<SistemaERP.Models.Proveedor>)ViewBag.Proveedores;
+    var bodegas     = (List<SistemaERP.Models.Bodega>)ViewBag.Bodegas;
+    var productos   = (List<SistemaERP.Models.Producto>)ViewBag.Productos;
+    var kpis        = ViewBag.Kpis;
+    int total = ViewBag.Total; int page = ViewBag.Page; int pageSize = ViewBag.PageSize;
+    int totalPages=(int)Math.Ceiling((double)total/pageSize);
+    string qs=$"q={ViewBag.Q}&estado={ViewBag.Estado}&desde={ViewBag.Desde}&hasta={ViewBag.Hasta}";
+}
+<style>
+.estado-oc { display:inline-flex;align-items:center;gap:4px;font-size:.75rem;font-weight:600;padding:3px 10px;border-radius:20px; }
+.estado-oc::before{content:'';width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.oc-BORRADOR{background:#f8fafc;color:#64748b}.oc-BORRADOR::before{background:#94a3b8}
+.oc-PENDIENTE_APROBACION{background:#fffbeb;color:#d97706}.oc-PENDIENTE_APROBACION::before{background:#d97706}
+.oc-APROBADA{background:#f0fdf4;color:#16a34a}.oc-APROBADA::before{background:#16a34a}
+.oc-RECEPCION_PARCIAL{background:#ecfeff;color:#0891b2}.oc-RECEPCION_PARCIAL::before{background:#0891b2}
+.oc-RECIBIDA{background:#f0fdf4;color:#059669}.oc-RECIBIDA::before{background:#059669}
+.oc-FACTURADA{background:#eff6ff;color:#2563eb}.oc-FACTURADA::before{background:#2563eb}
+.oc-ANULADA{background:#f1f5f9;color:#64748b}.oc-ANULADA::before{background:#94a3b8}
+.modal-tabs{display:flex;gap:0;border-bottom:1px solid var(--color-border);margin:0 -20px 20px;padding:0 20px;overflow-x:auto}
+.modal-tab{padding:9px 14px;font-size:.8125rem;font-weight:500;color:var(--color-text-secondary);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.modal-tab.active{color:#0e7490;border-bottom-color:#0e7490;font-weight:600}
+.modal-tab-panel{display:none}.modal-tab-panel.active{display:block}
+.form-section{border:1px solid var(--color-border-light);border-radius:2px;padding:14px 16px;margin-bottom:14px}
+.form-section-title{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:12px}
+.form-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.form-grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.items-oc-table{width:100%;border-collapse:collapse;font-size:.8125rem}
+.items-oc-table th{background:var(--color-border-light);padding:8px 10px;font-size:.6875rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);border-bottom:1px solid var(--color-border)}
+.items-oc-table td{padding:7px 10px;border-bottom:1px solid var(--color-border-light);vertical-align:middle}
+.items-oc-table tr:last-child td{border-bottom:none}
+.total-oc-row{display:flex;justify-content:space-between;padding:4px 0;font-size:.875rem}
+.total-oc-row.grande{font-size:1.125rem;font-weight:700;border-top:1px solid var(--color-border);padding-top:10px;margin-top:4px}
+.page-btn{width:30px;height:30px;border:1px solid var(--color-border);border-radius:2px;background:#fff;font-size:.8125rem;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-primary);text-decoration:none;transition:var(--transition)}
+.page-btn:hover,.page-btn.active{background:#0e7490;color:#fff;border-color:#0e7490}
+.check-toggle{display:flex;align-items:center;gap:8px;font-size:.8125rem;font-weight:500;cursor:pointer;user-select:none}
+.check-toggle input{width:15px;height:15px;accent-color:#0e7490}
+.add-row-btn{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:500;color:#0e7490;background:none;border:none;cursor:pointer;padding:6px 0;transition:opacity .15s}
+.add-row-btn:hover{opacity:.7}
+.compras-main-card{overflow:hidden}
+.compras-main-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 8px}
+.compras-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 20px 14px}
+.compras-kpi-grid .stat-card{padding:8px 16px;min-height:0;gap:1px}
+.compras-pipeline{padding:0 20px 16px}
+.compras-filters{padding:0 20px 16px}
+.compras-table-wrap{border-top:1px solid var(--color-border-light)}
+@@media (max-width: 1100px){.compras-kpi-grid{grid-template-columns:repeat(2,1fr)}}
+@@media (max-width: 700px){.compras-main-header{flex-direction:column;align-items:stretch}.compras-kpi-grid{grid-template-columns:1fr}}
+</style>
+
+<div class="card compras-main-card">
+<div class="compras-main-header">
+    <div>
+        <h1 class="page-title">Órdenes de Compra</h1>
+    </div>
+    <div class="page-actions">
+        <a href="/Requisiciones" class="btn-secondary-app">
+            <i class="bi bi-list-check"></i> Requisiciones
+        </a>
+        <a href="/Importaciones" class="btn-secondary-app">
+            <i class="bi bi-globe-americas"></i> Importaciones
+        </a>
+        <button class="btn-primary-app" onclick="abrirCrearOC()">
+            <i class="bi bi-plus-lg"></i> Nueva OC
+        </button>
+    </div>
+</div>
+
+<div class="compras-kpi-grid">
+    <div class="stat-card" style="border-left:3px solid #d97706">
+        <div class="stat-label">Pend. aprobación</div>
+        <div class="stat-value">@kpis.pendAprobacion</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #16a34a">
+        <div class="stat-label">Aprobadas</div>
+        <div class="stat-value">@kpis.aprobadas</div>
+        <div class="stat-sub">Esperando recepción</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #dc2626">
+        <div class="stat-label">Atrasadas</div>
+        <div class="stat-value">@kpis.atrasadas</div>
+        <div class="stat-sub">Fecha entrega vencida</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #0e7490">
+        <div class="stat-label">Total del mes</div>
+        <div class="stat-value" style="font-size:1.25rem">Q @kpis.totalMes.ToString("N2")</div>
+    </div>
+</div>
+
+<div class="compras-pipeline">
+    <div style="padding:12px 20px;border:1px solid var(--color-border);border-radius:2px;background:#fff">
+        <div style="display:flex;align-items:center;gap:4px;overflow-x:auto">
+        @foreach (var (label, icon, color) in new[]{
+            ("Requisición","list-check","#64748b"),
+            ("Aprobación req.","check-circle","#d97706"),
+            ("Cotización","envelope","#0891b2"),
+            ("Orden de compra","bag-check","#7c3aed"),
+            ("Aprobación OC","shield-check","#d97706"),
+            ("Envío proveedor","send","#2563eb"),
+            ("Recepción","box-seam","#0891b2"),
+            ("Calidad","microscope","#d97706"),
+            ("Ingreso inv.","archive","#16a34a"),
+            ("Factura prov.","receipt","#2563eb"),
+            ("CxP / Pago","bank","#16a34a")
+        })
+        {
+            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+                    <div style="width:32px;height:32px;border-radius:50%;background:@color+'22';display:flex;align-items:center;justify-content:center">
+                        <i class="bi bi-@icon" style="color:@color;font-size:.875rem"></i>
+                    </div>
+                    <div style="font-size:.5625rem;font-weight:600;color:var(--color-text-muted);white-space:nowrap">@label</div>
+                </div>
+                <i class="bi bi-chevron-right" style="color:#e2e8f0;font-size:.75rem;flex-shrink:0"></i>
+            </div>
+        }
+        </div>
+    </div>
+</div>
+
+<div class="compras-filters">
+    <form method="get" style="padding:12px 16px;border:1px solid var(--color-border);border-radius:2px;background:#fff">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <div style="position:relative;flex:1;min-width:180px">
+                <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                <input class="input-app" style="padding-left:32px" name="q" value="@ViewBag.Q" placeholder="No. orden, proveedor..." />
+            </div>
+            <select class="input-app" name="estado" onchange="this.form.submit()" style="width:180px">
+                <option value="">Todos los estados</option>
+                @foreach (var e in new[]{"BORRADOR","PENDIENTE_APROBACION","APROBADA","RECEPCION_PARCIAL","RECIBIDA","FACTURADA","ANULADA"})
+                { <option value="@e" selected="@(ViewBag.Estado==e)">@e.Replace("_"," ")</option> }
+            </select>
+            <input class="input-app" type="date" name="desde" value="@ViewBag.Desde" style="width:140px" />
+            <input class="input-app" type="date" name="hasta" value="@ViewBag.Hasta" style="width:140px" />
+            <button type="submit" class="btn-primary-app"><i class="bi bi-funnel"></i> Filtrar</button>
+            <a href="/Compras" class="btn-secondary-app"><i class="bi bi-x"></i> Limpiar</a>
+        </div>
+    </form>
+</div>
+
+    <div class="table-wrap compras-table-wrap">
+        @if (!ordenes.Any())
+        {
+            <div class="empty-state"><i class="bi bi-bag-check"></i><p>Sin órdenes de compra.</p>
+                <button class="btn-primary-app" onclick="abrirCrearOC()" style="margin-top:12px"><i class="bi bi-plus-lg"></i> Nueva OC</button>
+            </div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>No. Orden</th>
+                        <th>Proveedor</th>
+                        <th>Tipo</th>
+                        <th>Fecha</th>
+                        <th>Entrega prom.</th>
+                        <th style="text-align:right">Total</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center;width:160px">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var oc in ordenes)
+                    {
+                        bool atrasada = oc.FechaEntregaComprometida.HasValue &&
+                                        oc.FechaEntregaComprometida.Value.Date < DateTime.Today &&
+                                        (oc.Estado == "APROBADA" || oc.Estado == "RECEPCION_PARCIAL");
+                        <tr id="rowOC-@oc.Id">
+                            <td>
+                                <div style="font-weight:700;font-family:monospace;font-size:.875rem">@oc.NumeroOrden</div>
+                                @if (oc.TipoCompra == "IMPORTACION")
+                                { <span style="font-size:.6875rem;background:#f5f3ff;color:#6d28d9;padding:1px 6px;border-radius:10px;font-weight:600">IMPORT.</span> }
+                            </td>
+                            <td style="font-size:.875rem;font-weight:500">@oc.Proveedor?.NombreComercial</td>
+                            <td style="font-size:.8125rem;color:var(--color-text-muted)">@oc.TipoCompra</td>
+                            <td style="font-size:.8125rem">@oc.FechaOrden.ToString("dd/MM/yyyy")</td>
+                            <td>
+                                @if (oc.FechaEntregaComprometida.HasValue)
+                                {
+                                    <span style="font-size:.8125rem;color:@(atrasada?"#dc2626":"inherit");font-weight:@(atrasada?"700":"400")">
+                                        @oc.FechaEntregaComprometida.Value.ToString("dd/MM/yyyy")
+                                        @if (atrasada) { <text> ⚠</text> }
+                                    </span>
+                                }
+                                else { <span style="color:var(--color-text-muted)">—</span> }
+                            </td>
+                            <td style="text-align:right;font-weight:700">
+                                @(oc.Moneda != "GTQ" ? oc.Moneda + " " : "Q ")@oc.Total.ToString("N2")
+                            </td>
+                            <td style="text-align:center">
+                                <span class="estado-oc oc-@oc.Estado">@oc.Estado.Replace("_"," ")</span>
+                            </td>
+                            <td style="text-align:center">
+                                <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap">
+                                    <button class="btn-icon-app" title="Ver detalle" onclick="verDetalleOC(@oc.Id)">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                    @if (oc.Estado == "BORRADOR")
+                                    {
+                                        <button class="btn-icon-app" title="Enviar a aprobación" onclick="enviarAprobacion(@oc.Id)">
+                                            <i class="bi bi-send" style="color:#2563eb"></i>
+                                        </button>
+                                    }
+                                    @if (oc.Estado == "PENDIENTE_APROBACION")
+                                    {
+                                        <button class="btn-icon-app" title="Aprobar" onclick="aprobarOC(@oc.Id, true)">
+                                            <i class="bi bi-check-circle" style="color:#16a34a"></i>
+                                        </button>
+                                        <button class="btn-icon-app" title="Rechazar" onclick="aprobarOC(@oc.Id, false)">
+                                            <i class="bi bi-x-circle" style="color:#dc2626"></i>
+                                        </button>
+                                    }
+                                    @if (oc.Estado == "APROBADA" || oc.Estado == "RECEPCION_PARCIAL")
+                                    {
+                                        <button class="btn-icon-app" title="Registrar recepción" onclick="abrirRecepcion(@oc.Id)">
+                                            <i class="bi bi-box-seam" style="color:#0891b2"></i>
+                                        </button>
+                                    }
+                                    @if (oc.Estado == "RECIBIDA")
+                                    {
+                                        <button class="btn-icon-app" title="Ingresar factura proveedor" onclick="abrirFactura(@oc.Id)">
+                                            <i class="bi bi-receipt" style="color:#2563eb"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--color-border);font-size:.8125rem;color:var(--color-text-muted)">
+                <span>Mostrando @((page-1)*pageSize+1)–@(Math.Min(page*pageSize,total)) de @total</span>
+                <div style="display:flex;gap:4px">
+                    @if(page>1){<a class="page-btn" href="?page=@(page-1)&@qs"><i class="bi bi-chevron-left"></i></a>}
+                    @for(int i=Math.Max(1,page-2);i<=Math.Min(totalPages,page+2);i++){<a class="page-btn @(i==page?"active":"")" href="?page=@i&@qs">@i</a>}
+                    @if(page<totalPages){<a class="page-btn" href="?page=@(page+1)&@qs"><i class="bi bi-chevron-right"></i></a>}
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- MODAL CREAR OC -->
+<div class="modal fade" id="modalCrearOC" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-bag-plus me-2" style="color:#0e7490"></i>Nueva Orden de Compra</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabOC-encab')">Encabezado</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabOC-items')">Productos</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabOC-totales')">Totales</button>
+                </div>
+
+                <!-- Encabezado -->
+                <div class="modal-tab-panel active" id="tabOC-encab">
+                    <div class="form-section">
+                        <div class="form-section-title">Proveedor y tipo</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Proveedor *</label>
+                                <select class="input-app" id="ocProveedorId" onchange="cargarDatosProveedor()">
+                                    <option value="0">Seleccionar...</option>
+                                    @foreach (var p in proveedores)
+                                    { <option value="@p.Id" data-moneda="@p.Moneda" data-dias="@p.DiasCredito" data-pct-pp="@p.PorcentajeDescuentoProntoPago">@p.NombreComercial</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Tipo de compra</label>
+                                <select class="input-app" id="ocTipoCompra">
+                                    <option value="LOCAL">Local</option>
+                                    <option value="IMPORTACION">Importación</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Bodega destino *</label>
+                                <select class="input-app" id="ocBodegaId">
+                                    <option value="0">Seleccionar...</option>
+                                    @foreach (var b in bodegas)
+                                    { <option value="@b.Id">@b.Nombre</option> }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Condiciones</div>
+                        <div class="form-grid-4">
+                            <div>
+                                <label class="lbl">Fecha entrega prometida</label>
+                                <input class="input-app" type="date" id="ocFechaEntrega" />
+                            </div>
+                            <div>
+                                <label class="lbl">Condiciones de pago</label>
+                                <input class="input-app" id="ocCondicionesPago" placeholder="Ej: 30 días crédito" />
+                            </div>
+                            <div>
+                                <label class="lbl">Moneda</label>
+                                <select class="input-app" id="ocMoneda" onchange="toggleTipoCambio()">
+                                    <option value="GTQ">GTQ — Quetzal</option>
+                                    <option value="USD">USD — Dólar</option>
+                                    <option value="EUR">EUR — Euro</option>
+                                </select>
+                            </div>
+                            <div id="bloqTipoCambio" style="display:none">
+                                <label class="lbl">Tipo de cambio</label>
+                                <div style="position:relative"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted);font-size:.8125rem">Q</span>
+                                    <input class="input-app" id="ocTipoCambio" type="number" step="0.0001" value="7.75" style="padding-left:26px"/>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top:10px">
+                            <label class="lbl">Observaciones</label>
+                            <textarea class="input-app" id="ocObservaciones" rows="2" placeholder="Instrucciones especiales para el proveedor..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Info proveedor seleccionado -->
+                    <div id="infoProveedor" style="display:none" class="alert-app info">
+                        <i class="bi bi-building"></i>
+                        <div id="txtInfoProv"></div>
+                    </div>
+                </div>
+
+                <!-- Items -->
+                <div class="modal-tab-panel" id="tabOC-items">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                        <span style="font-size:.875rem;font-weight:600">Líneas de la orden</span>
+                        <button type="button" class="btn-primary-app" onclick="agregarLineaOC()" style="padding:6px 12px;font-size:.8125rem">
+                            <i class="bi bi-plus"></i> Agregar producto
+                        </button>
+                    </div>
+                    <table class="items-oc-table">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th style="width:80px;text-align:center">Cantidad</th>
+                                <th style="width:100px;text-align:right">P. Unit.</th>
+                                <th style="width:80px;text-align:right">Desc. %</th>
+                                <th style="width:60px;text-align:center">IVA</th>
+                                <th style="width:100px;text-align:right">Total</th>
+                                <th style="width:28px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bodyItemsOC"></tbody>
+                    </table>
+                    <button type="button" class="add-row-btn" onclick="agregarLineaOC()" style="margin-top:8px">
+                        <i class="bi bi-plus-circle"></i> Agregar línea
+                    </button>
+                </div>
+
+                <!-- Totales -->
+                <div class="modal-tab-panel" id="tabOC-totales">
+                    <div class="form-grid-2" style="gap:20px">
+                        <div>
+                            <div style="background:#f8f9fa;border:1px solid var(--color-border);border-radius:2px;padding:16px">
+                                <div class="total-oc-row"><span style="color:var(--color-text-muted)">Subtotal</span><span id="ocSubtotal">Q 0.00</span></div>
+                                <div class="total-oc-row"><span style="color:var(--color-text-muted)">Descuentos</span><span id="ocDescuento" style="color:#dc2626">-Q 0.00</span></div>
+                                <div class="total-oc-row"><span style="color:var(--color-text-muted)">IVA (12%)</span><span id="ocIVA">Q 0.00</span></div>
+                                <div class="total-oc-row grande"><span>Total</span><span id="ocTotal" style="color:#0e7490">Q 0.00</span></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="form-section" style="margin:0">
+                                <div class="form-section-title">Resumen</div>
+                                <div style="font-size:.8125rem;color:var(--color-text-secondary)">
+                                    <strong>Proveedor:</strong> <span id="confProv">—</span><br>
+                                    <strong>Bodega destino:</strong> <span id="confBodega">—</span><br>
+                                    <strong>Entrega prometida:</strong> <span id="confEntrega">—</span><br>
+                                    <strong>Líneas:</strong> <span id="confLineas">0</span><br>
+                                    <strong>Moneda:</strong> <span id="confMoneda">GTQ</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-secondary-app" onclick="guardarOC('BORRADOR')">
+                    <i class="bi bi-floppy"></i> Guardar borrador
+                </button>
+                <button type="button" class="btn-primary-app" onclick="guardarOC('ENVIAR')">
+                    <i class="bi bi-send"></i> Crear y enviar a aprobación
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DETALLE OC -->
+<div class="modal fade" id="modalDetalleOC" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-bag-check me-2"></i>Detalle OC — <span id="detOCNumero"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleOCBody">
+                <div class="empty-state"><div class="spinner-border text-secondary"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL RECEPCIÓN -->
+<div class="modal fade" id="modalRecepcion" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-box-seam me-2" style="color:#0891b2"></i>Registrar Recepción</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="recCompraId"/>
+                <div class="form-grid-2" style="margin-bottom:14px">
+                    <div>
+                        <label class="lbl">Bodega de recepción</label>
+                        <select class="input-app" id="recBodegaId">
+                            @foreach (var b in bodegas)
+                            { <option value="@b.Id">@b.Nombre</option> }
+                        </select>
+                    </div>
+                    <div style="display:flex;align-items:flex-end">
+                        <label class="check-toggle">
+                            <input type="checkbox" id="recRequiereCalidad">
+                            Requiere control de calidad (va a cuarentena)
+                        </label>
+                    </div>
+                </div>
+                <table class="items-oc-table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th style="text-align:center">Cant. OC</th>
+                            <th style="text-align:center">Recibida ant.</th>
+                            <th style="text-align:center">Cant. a recibir</th>
+                            <th>No. Lote</th>
+                            <th>Vencimiento</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bodyRecepcion"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarRecepcion()">
+                    <i class="bi bi-check-circle"></i> Confirmar recepción
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL FACTURA PROVEEDOR -->
+<div class="modal fade" id="modalFacturaProv" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-receipt me-2" style="color:#2563eb"></i>Ingresar Factura del Proveedor</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="fpCompraId"/>
+                <div class="alert-app info" style="margin-bottom:14px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>Al ingresar la factura se creará automáticamente la <strong>Cuenta por Pagar</strong> con la fecha de vencimiento según los días de crédito del proveedor.</div>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label class="lbl">No. de factura del proveedor *</label>
+                    <input class="input-app" id="fpNumero" placeholder="Número o serie de la factura" />
+                </div>
+                <div class="form-grid-2">
+                    <div>
+                        <label class="lbl">Fecha de la factura *</label>
+                        <input class="input-app" type="date" id="fpFecha" />
+                    </div>
+                    <div>
+                        <label class="lbl">Monto total (Q) *</label>
+                        <div style="position:relative"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                            <input class="input-app" id="fpMonto" type="number" step="0.01" placeholder="0.00" style="padding-left:26px"/>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarFacturaProv()">
+                    <i class="bi bi-floppy"></i> Registrar factura y crear CxP
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+let ocItemRow = 0;
+let itemsOC = [];
+
+async function post(url, d) {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+    return r.json();
+}
+function switchTab(e, id) {
+    const w = e.target.closest('.modal-body');
+    w.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('active'));
+    w.querySelectorAll('.modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById(id)?.classList.add('active');
+    if (id==='tabOC-totales') actualizarTotalesOC();
+}
+
+// ── Crear OC ──────────────────────────────────────────────
+function abrirCrearOC() {
+    ocItemRow=0; itemsOC=[];
+    document.getElementById('bodyItemsOC').innerHTML='';
+    document.getElementById('ocProveedorId').value='0';
+    document.getElementById('ocTipoCompra').value='LOCAL';
+    document.getElementById('ocMoneda').value='GTQ';
+    document.getElementById('ocObservaciones').value='';
+    document.getElementById('infoProveedor').style.display='none';
+    document.getElementById('bloqTipoCambio').style.display='none';
+    document.querySelectorAll('#modalCrearOC .modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('tabOC-encab').classList.add('active');
+    document.querySelectorAll('#modalCrearOC .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+    const hoy = new Date(); hoy.setDate(hoy.getDate()+7);
+    document.getElementById('ocFechaEntrega').value = hoy.toISOString().split('T')[0];
+    new bootstrap.Modal(document.getElementById('modalCrearOC')).show();
+}
+
+function cargarDatosProveedor() {
+    const sel = document.getElementById('ocProveedorId');
+    const opt = sel.options[sel.selectedIndex];
+    const moneda = opt.dataset.moneda || 'GTQ';
+    const dias   = opt.dataset.dias || '30';
+    const pctPP  = opt.dataset.pctPp || '0';
+    document.getElementById('ocMoneda').value = moneda;
+    document.getElementById('ocCondicionesPago').value = `${dias} días crédito`;
+    toggleTipoCambio();
+    if (sel.value !== '0') {
+        document.getElementById('infoProveedor').style.display='flex';
+        document.getElementById('txtInfoProv').innerHTML = `<strong>${opt.text}</strong> · Moneda: <strong>${moneda}</strong> · ${dias} días crédito${parseFloat(pctPP)>0?' · '+pctPP+'% desc. pronto pago':''}`;
+    } else {
+        document.getElementById('infoProveedor').style.display='none';
+    }
+}
+
+function toggleTipoCambio() {
+    const moneda = document.getElementById('ocMoneda').value;
+    document.getElementById('bloqTipoCambio').style.display = moneda!=='GTQ'?'block':'none';
+}
+
+function agregarLineaOC() {
+    const idx = ocItemRow++;
+    itemsOC.push({ productoId:0, cantidad:1, precioUnitario:0, porcentajeDescuento:0, aplicaIVA:true });
+    const tbody = document.getElementById('bodyItemsOC');
+    const tr = document.createElement('tr');
+    tr.id = `rowOC-${idx}`;
+    tr.innerHTML = `
+        <td>
+            <select class="input-app" style="font-size:.8125rem;padding:5px 8px" onchange="itemsOC[${idx}].productoId=parseInt(this.value);calcLineaOC(${idx})">
+                <option value="0">Seleccionar producto...</option>
+                @foreach (var p in productos)
+                { <option value="@p.Id" data-precio="@p.Stocks.Sum(s=>s.CostoPromedio)" data-um="@p.UnidadMedida?.Abreviatura">@p.Nombre (@p.Codigo)</option> }
+            </select>
+        </td>
+        <td><input class="input-app" type="number" step="0.01" value="1" style="width:70px;font-size:.8125rem;padding:5px 8px;text-align:center"
+                   oninput="itemsOC[${idx}].cantidad=parseFloat(this.value)||0;calcLineaOC(${idx})"/></td>
+        <td><div style="position:relative"><span style="position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:.75rem;color:var(--color-text-muted)">Q</span>
+            <input class="input-app" type="number" step="0.01" value="0" style="width:90px;font-size:.8125rem;padding:5px 8px 5px 18px;text-align:right"
+                   oninput="itemsOC[${idx}].precioUnitario=parseFloat(this.value)||0;calcLineaOC(${idx})"/>
+        </div></td>
+        <td><div style="position:relative"><span style="position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:.75rem;color:var(--color-text-muted)">%</span>
+            <input class="input-app" type="number" step="0.01" value="0" style="width:70px;font-size:.8125rem;padding:5px 24px 5px 8px;text-align:right"
+                   oninput="itemsOC[${idx}].porcentajeDescuento=parseFloat(this.value)||0;calcLineaOC(${idx})"/>
+        </div></td>
+        <td style="text-align:center">
+            <input type="checkbox" checked onchange="itemsOC[${idx}].aplicaIVA=this.checked;calcLineaOC(${idx})" style="accent-color:#0e7490;width:15px;height:15px"/>
+        </td>
+        <td style="text-align:right;font-weight:600" id="totalOC-${idx}">Q 0.00</td>
+        <td><button class="btn-icon-app" style="width:26px;height:26px" onclick="quitarLineaOC(${idx},this)" type="button">
+            <i class="bi bi-trash" style="color:#dc2626;font-size:.75rem"></i>
+        </button></td>`;
+    tbody.appendChild(tr);
+}
+
+function calcLineaOC(idx) {
+    const item = itemsOC[idx];
+    if (!item) return;
+    const base  = item.cantidad * item.precioUnitario;
+    const desc  = base * (item.porcentajeDescuento / 100);
+    const neto  = base - desc;
+    const iva   = item.aplicaIVA ? neto * 0.12 : 0;
+    item.total  = neto + iva;
+    const el = document.getElementById(`totalOC-${idx}`);
+    if (el) el.textContent = 'Q ' + item.total.toFixed(2);
+}
+
+function quitarLineaOC(idx, btn) {
+    itemsOC[idx] = null;
+    btn.closest('tr').remove();
+    actualizarTotalesOC();
+}
+
+function actualizarTotalesOC() {
+    const activos = itemsOC.filter(i=>i!==null);
+    const sub = activos.reduce((s,i)=>s+i.cantidad*i.precioUnitario, 0);
+    const desc= activos.reduce((s,i)=>s+i.cantidad*i.precioUnitario*(i.porcentajeDescuento/100), 0);
+    const iva = activos.filter(i=>i.aplicaIVA).reduce((s,i)=>s+(i.cantidad*i.precioUnitario-i.cantidad*i.precioUnitario*(i.porcentajeDescuento/100))*0.12, 0);
+    const tot = sub - desc + iva;
+    document.getElementById('ocSubtotal').textContent = 'Q '+sub.toFixed(2);
+    document.getElementById('ocDescuento').textContent = '-Q '+desc.toFixed(2);
+    document.getElementById('ocIVA').textContent = 'Q '+iva.toFixed(2);
+    document.getElementById('ocTotal').textContent = 'Q '+tot.toFixed(2);
+    const selProv = document.getElementById('ocProveedorId');
+    const selBod  = document.getElementById('ocBodegaId');
+    document.getElementById('confProv').textContent = selProv.options[selProv.selectedIndex]?.text || '—';
+    document.getElementById('confBodega').textContent = selBod.options[selBod.selectedIndex]?.text || '—';
+    document.getElementById('confEntrega').textContent = document.getElementById('ocFechaEntrega').value || '—';
+    document.getElementById('confLineas').textContent = activos.length;
+    document.getElementById('confMoneda').textContent = document.getElementById('ocMoneda').value;
+}
+
+async function guardarOC(modo) {
+    const provId = parseInt(document.getElementById('ocProveedorId').value);
+    if (!provId) { showToast('Selecciona un proveedor.','warning'); return; }
+    const activos = itemsOC.filter(i=>i!==null&&i.productoId>0&&i.cantidad>0&&i.precioUnitario>0);
+    if (!activos.length) { showToast('Agrega al menos un producto.','warning'); return; }
+
+    const dto = {
+        ProveedorId: provId,
+        BodegaDestinoId: parseInt(document.getElementById('ocBodegaId').value)||null,
+        TipoCompra: document.getElementById('ocTipoCompra').value,
+        FechaEntrega: document.getElementById('ocFechaEntrega').value||null,
+        CondicionesPago: document.getElementById('ocCondicionesPago').value,
+        Moneda: document.getElementById('ocMoneda').value,
+        TipoCambio: parseFloat(document.getElementById('ocTipoCambio')?.value)||1,
+        Observaciones: document.getElementById('ocObservaciones').value,
+        Items: activos
+    };
+
+    const r = await post('/Compras/Crear', dto);
+    if (!r.ok) { showToast(r.msg,'danger'); return; }
+
+    if (modo === 'ENVIAR') {
+        await post('/Compras/EnviarAprobacion', { Id: r.id });
+    }
+
+    bootstrap.Modal.getInstance(document.getElementById('modalCrearOC'))?.hide();
+    showToast(`OC ${r.numero} creada.${modo==='ENVIAR'?' Enviada a aprobación.':''}`, 'success');
+    setTimeout(()=>location.reload(), 800);
+}
+
+// ── Acciones OC ────────────────────────────────────────────
+async function enviarAprobacion(id) {
+    showConfirm({ title:'Enviar a aprobación', msg:'La OC no podrá modificarse después de enviarse.', type:'warning', btnText:'Enviar',
+        onConfirm: async () => {
+            const r = await post('/Compras/EnviarAprobacion',{Id:id});
+            if(r.ok){showToast(r.msg,'success');setTimeout(()=>location.reload(),700);}
+        }
+    });
+}
+
+async function aprobarOC(id, aprobado) {
+    showConfirm({
+        title: aprobado?'¿Aprobar orden de compra?':'¿Rechazar orden de compra?',
+        msg: aprobado?'La OC quedará aprobada y lista para enviar al proveedor.':'La OC será anulada.',
+        type: aprobado?'warning':'danger',
+        btnText: aprobado?'Aprobar':'Rechazar',
+        onConfirm: async () => {
+            const r = await post('/Compras/AprobarOC',{Id:id,Aprobado:aprobado});
+            if(r.ok){showToast(r.msg,'success');setTimeout(()=>location.reload(),700);}
+            else showToast(r.msg,'danger');
+        }
+    });
+}
+
+// ── Detalle OC ─────────────────────────────────────────────
+async function verDetalleOC(id) {
+    document.getElementById('detalleOCBody').innerHTML='<div class="empty-state"><div class="spinner-border text-secondary"></div></div>';
+    new bootstrap.Modal(document.getElementById('modalDetalleOC')).show();
+    const d = await (await fetch(`/Compras/Detalle?id=${id}`)).json();
+    document.getElementById('detOCNumero').textContent = d.numeroOrden;
+    document.getElementById('detalleOCBody').innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:14px">
+            <div><div style="font-size:.75rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:8px">Información</div>
+                <table style="width:100%;font-size:.8125rem">
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Proveedor</td><td style="font-weight:600">${d.proveedor}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Bodega</td><td>${d.bodega??'—'}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Fecha</td><td>${d.fechaOrden}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Entrega</td><td>${d.fechaEntrega??'—'}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Recepción</td><td>${d.fechaRecep??'—'}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Condiciones</td><td>${d.condicionesPago}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Moneda</td><td>${d.moneda}${d.tipoCambio!==1?' (TC: '+d.tipoCambio+')':''}</td></tr>
+                    <tr><td style="color:var(--color-text-muted);padding:3px 0">Aprobado por</td><td>${d.aprobadoPor??'—'}</td></tr>
+                </table>
+            </div>
+            <div style="background:#f8f9fa;border:1px solid var(--color-border);border-radius:2px;padding:14px">
+                <div class="total-oc-row"><span>Subtotal</span><span>${d.moneda==='GTQ'?'Q':'$'} ${d.subtotal.toFixed(2)}</span></div>
+                <div class="total-oc-row"><span>Descuento</span><span style="color:#dc2626">-Q ${d.descuentoTotal.toFixed(2)}</span></div>
+                <div class="total-oc-row"><span>IVA</span><span>Q ${d.iVA.toFixed(2)}</span></div>
+                <div class="total-oc-row grande"><span>Total</span><span style="color:#0e7490">Q ${d.total.toFixed(2)}</span></div>
+            </div>
+        </div>
+        <table class="items-oc-table">
+            <thead><tr><th>Producto</th><th style="text-align:center">OC</th><th style="text-align:center">Recibido</th><th style="text-align:center">Pendiente</th><th style="text-align:right">P.Unit.</th><th style="text-align:right">Total</th><th>Lote</th></tr></thead>
+            <tbody>
+                ${d.detalles.map(det=>`<tr>
+                    <td><div style="font-weight:500">${det.nombre}</div><div style="font-size:.75rem;font-family:monospace;color:#9ca3af">${det.codigo}</div></td>
+                    <td style="text-align:center">${det.cantidad} ${det.um}</td>
+                    <td style="text-align:center;color:${det.cantidadRecibida>=det.cantidad?'#16a34a':'#d97706'};font-weight:600">${det.cantidadRecibida}</td>
+                    <td style="text-align:center;color:${det.pendiente>0?'#dc2626':'#9ca3af'};font-weight:${det.pendiente>0?'700':'400'}">${det.pendiente}</td>
+                    <td style="text-align:right">Q ${det.precioUnitario.toFixed(2)}</td>
+                    <td style="text-align:right;font-weight:700">Q ${det.total.toFixed(2)}</td>
+                    <td style="font-family:monospace;font-size:.8125rem">${det.numeroLote??'—'}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>
+        ${d.observaciones?`<div class="alert-app info" style="margin-top:12px"><i class="bi bi-chat-text"></i><div>${d.observaciones}</div></div>`:''}`;
+}
+
+// ── Recepción ──────────────────────────────────────────────
+async function abrirRecepcion(id) {
+    document.getElementById('recCompraId').value = id;
+    const d = await (await fetch(`/Compras/Detalle?id=${id}`)).json();
+    document.getElementById('bodyRecepcion').innerHTML = d.detalles.map((det,i)=>`
+        <tr>
+            <td style="font-weight:500">${det.nombre}</td>
+            <td style="text-align:center">${det.cantidad}</td>
+            <td style="text-align:center;color:#d97706">${det.cantidadRecibida}</td>
+            <td><input class="input-app rec-cant" type="number" step="0.01" value="${det.pendiente}" data-prod="${det.productoId}"
+                       style="width:80px;font-size:.8125rem;padding:5px 8px;text-align:center" /></td>
+            <td><input class="input-app rec-lote" placeholder="No. lote" style="width:90px;font-size:.8125rem;padding:5px 8px" /></td>
+            <td><input class="input-app rec-venc" type="date" style="font-size:.8125rem;padding:5px 8px;width:130px" /></td>
+        </tr>`).join('');
+    new bootstrap.Modal(document.getElementById('modalRecepcion')).show();
+}
+
+async function guardarRecepcion() {
+    const compraId = parseInt(document.getElementById('recCompraId').value);
+    const bodegaId = parseInt(document.getElementById('recBodegaId').value)||1;
+    const calidad  = document.getElementById('recRequiereCalidad').checked;
+    const items = [];
+    document.querySelectorAll('#bodyRecepcion tr').forEach(tr => {
+        const cant = parseFloat(tr.querySelector('.rec-cant')?.value)||0;
+        const prod = parseInt(tr.querySelector('.rec-cant')?.dataset.prod)||0;
+        if (cant > 0 && prod > 0) items.push({
+            ProductoId: prod,
+            CantidadRecibida: cant,
+            NumeroLote: tr.querySelector('.rec-lote')?.value||null,
+            FechaVencimiento: tr.querySelector('.rec-venc')?.value||null
+        });
+    });
+    if (!items.length) { showToast('Ingresa al menos una cantidad a recibir.','warning'); return; }
+    const r = await post('/Compras/RegistrarRecepcion', { CompraId: compraId, BodegaId: bodegaId, RequiereCalidad: calidad, Items: items });
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalRecepcion'))?.hide();
+        showToast(r.msg + (r.hayDiferencias?' — Hay diferencias en cantidades.':''), r.hayDiferencias?'warning':'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+
+// ── Factura proveedor ──────────────────────────────────────
+function abrirFactura(id) {
+    document.getElementById('fpCompraId').value = id;
+    document.getElementById('fpNumero').value = '';
+    document.getElementById('fpFecha').value = new Date().toISOString().split('T')[0];
+    document.getElementById('fpMonto').value = '';
+    new bootstrap.Modal(document.getElementById('modalFacturaProv')).show();
+}
+
+async function guardarFacturaProv() {
+    const dto = {
+        CompraId: parseInt(document.getElementById('fpCompraId').value),
+        NumeroFactura: document.getElementById('fpNumero').value,
+        FechaFactura: document.getElementById('fpFecha').value,
+        MontoFactura: parseFloat(document.getElementById('fpMonto').value)||0
+    };
+    if (!dto.NumeroFactura || !dto.MontoFactura) { showToast('No. factura y monto son obligatorios.','warning'); return; }
+    const r = await post('/Compras/IngresarFactura', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalFacturaProv'))?.hide();
+        showToast(`${r.msg} Vence: ${r.vencimiento}`,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+</script>
+}

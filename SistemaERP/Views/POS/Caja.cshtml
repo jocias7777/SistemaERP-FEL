@@ -1,0 +1,1836 @@
+﻿@{
+    ViewData["Title"] = "Punto de Venta";
+    ViewData["Breadcrumb"] = "Ventas";
+    var sesion = ViewBag.Sesion as SistemaERP.Models.SesionCaja;
+    var listas = (List<SistemaERP.Models.ListaPrecio>)ViewBag.Listas;
+    var vendedores = (List<SistemaERP.Models.ApplicationUser>)ViewBag.Vendedores;
+}
+
+<style>
+    /* ══════ POS CSS COMPLETO ══════ */
+    /* Layout split */
+    .pos-layout {
+        display: grid;
+        grid-template-columns: 1fr 360px;
+        gap: 16px;
+        height: calc(100vh - var(--header-height) - 56px);
+    }
+
+    @@media (max-width:1100px) {
+        .pos-layout {
+            grid-template-columns: 1fr;
+            height: auto;
+        }
+    }
+
+    /* Panel izquierdo */
+    .pos-left {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow: hidden;
+    }
+
+    .pos-right {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow-y: auto;
+    }
+
+    /* Barra superior POS */
+    .pos-topbar {
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+        .pos-topbar .sesion-info {
+            font-size: .75rem;
+            color: var(--color-text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .pos-topbar .sesion-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #16a34a;
+        }
+
+    /* Cliente card */
+    .cliente-card {
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+        transition: var(--transition);
+        min-height: 54px;
+    }
+
+        .cliente-card:hover {
+            border-color: #0e7490;
+            box-shadow: 0 0 0 2px rgba(14,116,144,.08);
+        }
+
+        .cliente-card.activo {
+            border-color: #0e7490;
+        }
+
+    .cliente-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 2px;
+        background: var(--color-accent-light);
+        color: var(--color-accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: .9375rem;
+        flex-shrink: 0;
+    }
+
+    .cliente-nombre {
+        font-weight: 600;
+        font-size: .875rem;
+        color: var(--color-text-primary);
+    }
+
+    .cliente-meta {
+        font-size: .75rem;
+        color: var(--color-text-muted);
+    }
+
+    /* Buscador de producto */
+    .prod-search-wrap {
+        position: relative;
+    }
+
+    .prod-search-input {
+        width: 100%;
+        border: 2px solid var(--color-border);
+        border-radius: 2px;
+        padding: 10px 14px 10px 40px;
+        font-size: .9375rem;
+        font-family: 'Inter', sans-serif;
+        color: var(--color-text-primary);
+        outline: none;
+        transition: var(--transition);
+    }
+
+        .prod-search-input:focus {
+            border-color: #0e7490;
+            box-shadow: 0 0 0 3px rgba(14,116,144,.1);
+        }
+
+    .prod-search-icon {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--color-text-muted);
+        font-size: 1rem;
+        pointer-events: none;
+    }
+
+    .prod-results {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        box-shadow: var(--shadow-md);
+        z-index: 500;
+        max-height: 300px;
+        overflow-y: auto;
+        display: none;
+    }
+
+    .prod-result-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        cursor: pointer;
+        border-bottom: 1px solid var(--color-border-light);
+        transition: background .1s;
+    }
+
+        .prod-result-item:hover {
+            background: #f8f9fa;
+        }
+
+        .prod-result-item:last-child {
+            border-bottom: none;
+        }
+
+    .prod-result-icon {
+        width: 34px;
+        height: 34px;
+        background: var(--color-border-light);
+        border-radius: 2px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 1rem;
+        color: var(--color-text-muted);
+    }
+
+        .prod-result-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+    .prod-result-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .prod-result-name {
+        font-size: .875rem;
+        font-weight: 600;
+        color: var(--color-text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .prod-result-code {
+        font-size: .75rem;
+        font-family: monospace;
+        color: var(--color-text-muted);
+    }
+
+    .prod-result-price {
+        flex-shrink: 0;
+        text-align: right;
+    }
+
+        .prod-result-price strong {
+            display: block;
+            font-size: .875rem;
+            font-weight: 700;
+            color: #0e7490;
+        }
+
+        .prod-result-price span {
+            font-size: .6875rem;
+            color: var(--color-text-muted);
+        }
+
+    /* Tabla de items */
+    .items-table-wrap {
+        flex: 1;
+        overflow-y: auto;
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+    }
+
+    .items-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: .875rem;
+    }
+
+        .items-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: var(--color-border-light);
+            font-size: .6875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--color-text-muted);
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--color-border);
+            white-space: nowrap;
+        }
+
+        .items-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--color-border-light);
+            vertical-align: middle;
+        }
+
+        .items-table tr:hover td {
+            background: #fafafa;
+        }
+
+        .items-table tr:last-child td {
+            border-bottom: none;
+        }
+
+    .item-nombre {
+        font-weight: 600;
+        font-size: .875rem;
+    }
+
+    .item-product-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .item-thumb {
+        width: 42px;
+        height: 42px;
+        border-radius: 2px;
+        background: var(--color-border-light);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        color: var(--color-text-muted);
+        overflow: hidden;
+    }
+
+        .item-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+    .item-meta {
+        font-size: .75rem;
+        color: var(--color-text-muted);
+    }
+
+    /* Qty controls */
+    .qty-ctrl {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .qty-btn {
+        width: 26px;
+        height: 26px;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        background: #fff;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: .875rem;
+        color: var(--color-text-secondary);
+        transition: var(--transition);
+    }
+
+        .qty-btn:hover {
+            background: var(--color-border-light);
+        }
+
+    .qty-input {
+        width: 52px;
+        text-align: center;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        padding: 3px 4px;
+        font-size: .875rem;
+        font-family: 'Inter', sans-serif;
+        outline: none;
+    }
+
+        .qty-input:focus {
+            border-color: #0e7490;
+        }
+
+    /* Precio editable */
+    .precio-edit {
+        width: 80px;
+        text-align: right;
+        border: 1px solid transparent;
+        border-radius: 2px;
+        padding: 3px 6px;
+        font-size: .875rem;
+        font-weight: 600;
+        background: transparent;
+        font-family: 'Inter', sans-serif;
+        outline: none;
+        cursor: pointer;
+    }
+
+        .precio-edit:hover {
+            border-color: var(--color-border);
+            background: #fff;
+        }
+
+        .precio-edit:focus {
+            border-color: #0e7490;
+            background: #fff;
+        }
+
+    /* Promo badge */
+    .promo-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: .6875rem;
+        font-weight: 600;
+        background: #fffbeb;
+        color: #d97706;
+        padding: 2px 6px;
+        border-radius: 2px;
+    }
+
+    /* Panel derecho — totales */
+    .totales-card {
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        padding: 14px;
+    }
+
+    .total-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 0;
+        font-size: .875rem;
+        color: var(--color-text-secondary);
+    }
+
+        .total-row.grande {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--color-text-primary);
+            border-top: 2px solid var(--color-border);
+            padding-top: 10px;
+            margin-top: 6px;
+        }
+
+        .total-row .lbl {
+            font-weight: 500;
+        }
+
+        .total-row .val {
+            font-weight: 600;
+        }
+
+    /* Botones de pago */
+    .pago-btns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    .pago-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 10px 8px;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        background: #fff;
+        cursor: pointer;
+        transition: var(--transition);
+        font-size: .75rem;
+        font-weight: 600;
+        color: var(--color-text-secondary);
+    }
+
+        .pago-btn i {
+            font-size: 1.25rem;
+        }
+
+        .pago-btn:hover {
+            border-color: #0e7490;
+            color: #0e7490;
+            background: #f0fdfe;
+        }
+
+        .pago-btn.activo {
+            border-color: #0e7490;
+            color: #0e7490;
+            background: #f0fdfe;
+        }
+
+    .btn-cobrar {
+        width: 100%;
+        padding: 14px;
+        background: #0e7490;
+        color: #fff;
+        border: none;
+        border-radius: 2px;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: var(--transition);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+
+        .btn-cobrar:hover {
+            background: #0c657d;
+        }
+
+        .btn-cobrar:disabled {
+            background: #d1d5db;
+            cursor: not-allowed;
+        }
+
+    /* Tipo venta toggle */
+    .venta-tipo-btns {
+        display: flex;
+        gap: 0;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        overflow: hidden;
+    }
+
+    .venta-tipo-btn {
+        flex: 1;
+        padding: 7px;
+        font-size: .8125rem;
+        font-weight: 600;
+        background: #fff;
+        border: none;
+        cursor: pointer;
+        color: var(--color-text-secondary);
+        transition: var(--transition);
+    }
+
+        .venta-tipo-btn.activo {
+            background: #0e7490;
+            color: #fff;
+        }
+
+    /* Fila de pago mixto */
+    .pago-mixto-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--color-border-light);
+    }
+
+        .pago-mixto-item:last-child {
+            border-bottom: none;
+        }
+
+    .pago-forma-tag {
+        font-size: .6875rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 20px;
+        background: var(--color-info-light);
+        color: var(--color-info);
+        flex-shrink: 0;
+    }
+</style>
+
+<!-- TOPBAR DEL POS -->
+<div class="pos-topbar" style="margin-bottom:0">
+    <div class="sesion-info">
+        <div class="sesion-dot"></div>
+        <span><strong>@sesion?.Caja?.Nombre</strong></span>
+        <span>· Turno desde @sesion?.FechaApertura.ToString("HH:mm")</span>
+        <span>· Fondo Q @sesion?.FondoApertura.ToString("N2")</span>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px">
+        <a href="/POS/AperturaCierre" class="btn-secondary-app" style="padding:6px 12px;font-size:.8125rem">
+            <i class="bi bi-lock"></i> Cerrar caja
+        </a>
+        <button class="btn-secondary-app" style="padding:6px 12px;font-size:.8125rem" onclick="nuevaVenta()">
+            <i class="bi bi-plus-lg"></i> Nueva venta
+        </button>
+    </div>
+</div>
+
+<!-- LAYOUT PRINCIPAL POS -->
+<div class="pos-layout" style="margin-top:12px">
+
+    <!-- ══ PANEL IZQUIERDO ══ -->
+    <div class="pos-left">
+
+        <!-- CLIENTE + VENDEDOR -->
+        <div style="display:grid;grid-template-columns:1fr 220px;gap:10px">
+            <!-- Buscador cliente -->
+            <div style="position:relative">
+                <div class="cliente-card" id="clienteCard" onclick="abrirBuscarCliente()">
+                    <div class="cliente-avatar" id="clienteAvatar">CF</div>
+                    <div>
+                        <div class="cliente-nombre" id="clienteNombre">Consumidor Final</div>
+                        <div class="cliente-meta" id="clienteMeta">Haz clic para buscar un cliente</div>
+                    </div>
+                    <i class="bi bi-search ms-auto" style="color:var(--color-text-muted)"></i>
+                </div>
+            </div>
+            <!-- Vendedor -->
+            <div>
+                <select class="input-app" id="selVendedor" style="height:54px;font-size:.8125rem">
+                    <option value="0">— Vendedor —</option>
+                    @foreach (var v in vendedores)
+                    {
+                        <option value="@v.Id">@v.NombreCompleto</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <!-- BUSCADOR PRODUCTO -->
+        <div class="prod-search-wrap">
+            <i class="bi bi-upc-scan prod-search-icon"></i>
+            <input class="prod-search-input" id="inputBuscarProd"
+                   placeholder="Buscar producto por nombre, código o escanear código de barras..."
+                   oninput="buscarProducto(this.value)"
+                   onkeydown="if(event.key==='Escape')cerrarResultados()" />
+            <div class="prod-results" id="prodResults"></div>
+        </div>
+
+        <!-- TABLA DE ITEMS -->
+        <div class="items-table-wrap">
+            <table class="items-table">
+                <thead>
+                    <tr>
+                        <th style="width:28px"></th>
+                        <th>Producto</th>
+                        <th style="text-align:center">Cantidad</th>
+                        <th style="text-align:right">Precio</th>
+                        <th style="text-align:right">Desc.</th>
+                        <th style="text-align:right">Total</th>
+                        <th style="width:28px"></th>
+                    </tr>
+                </thead>
+                <tbody id="itemsTbody">
+                    <tr id="rowVacio">
+                        <td colspan="7" style="text-align:center;padding:40px;color:var(--color-text-muted)">
+                            <i class="bi bi-cart" style="font-size:2rem;display:block;margin-bottom:8px"></i>
+                            Agrega productos buscando arriba o escaneando un código de barras
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ══ PANEL DERECHO — TOTALES Y PAGO ══ -->
+    <div class="pos-right">
+
+        <!-- TIPO DE VENTA -->
+        <div class="totales-card" style="padding:10px">
+            <div class="venta-tipo-btns">
+                <button class="venta-tipo-btn activo" id="btnContado" onclick="setTipoVenta('CONTADO')">
+                    <i class="bi bi-cash me-1"></i> Contado
+                </button>
+                <button class="venta-tipo-btn" id="btnCredito" onclick="setTipoVenta('CREDITO')">
+                    <i class="bi bi-credit-card me-1"></i> Crédito
+                </button>
+                <button class="venta-tipo-btn" id="btnEntregaFutura" onclick="setTipoVenta('ENTREGA_FUTURA')">
+                    <i class="bi bi-calendar-check me-1"></i> Futura
+                </button>
+            </div>
+        </div>
+
+        <!-- LISTA DE PRECIO -->
+        <div style="display:flex;gap:8px;align-items:center">
+            <label class="lbl" style="white-space:nowrap;margin:0">Lista precio:</label>
+            <select class="input-app" id="selLista" onchange="recalcularPrecios()" style="font-size:.8125rem">
+                @foreach (var l in listas)
+                {
+                    <option value="@l.Id">@l.Nombre</option>
+                }
+            </select>
+        </div>
+
+        <!-- TOTALES -->
+        <div class="totales-card">
+            <div class="total-row">
+                <span class="lbl">Subtotal</span>
+                <span class="val" id="totSubtotal">Q 0.00</span>
+            </div>
+            <div class="total-row" id="rowDescuentoPromo" style="display:none;color:var(--color-success)">
+                <span class="lbl"><i class="bi bi-tag me-1"></i>Descuento promo</span>
+                <span class="val" id="totDescPromo">-Q 0.00</span>
+            </div>
+            <div class="total-row" id="rowDescuentoManual" style="display:none;color:#d97706">
+                <span class="lbl"><i class="bi bi-scissors me-1"></i>Descuento manual</span>
+                <span class="val" id="totDescManual">-Q 0.00</span>
+            </div>
+            <div class="total-row">
+                <span class="lbl">IVA (12%)</span>
+                <span class="val" id="totIVA">Q 0.00</span>
+            </div>
+            <div class="total-row grande">
+                <span>TOTAL</span>
+                <span id="totTotal">Q 0.00</span>
+            </div>
+        </div>
+
+        <!-- FORMAS DE PAGO -->
+        <div class="totales-card" style="padding:10px">
+            <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:8px">
+                Forma de pago
+            </div>
+            <div class="pago-btns">
+                <button class="pago-btn activo" id="btnPagoEfectivo" onclick="selPago('EFECTIVO')">
+                    <i class="bi bi-cash"></i> Efectivo
+                </button>
+                <button class="pago-btn" id="btnPagoTarjeta" onclick="selPago('TARJETA')">
+                    <i class="bi bi-credit-card-2-front"></i> Tarjeta
+                </button>
+                <button class="pago-btn" id="btnPagoTransfer" onclick="selPago('TRANSFERENCIA')">
+                    <i class="bi bi-bank"></i> Transferencia
+                </button>
+                <button class="pago-btn" id="btnPagoCheque" onclick="selPago('CHEQUE')">
+                    <i class="bi bi-file-earmark-text"></i> Cheque
+                </button>
+                <button class="pago-btn" id="btnPagoVale" onclick="selPago('VALE')">
+                    <i class="bi bi-ticket-perforated"></i> Vale / NC
+                </button>
+                <button class="pago-btn" id="btnPagoMixto" onclick="selPago('MIXTO')">
+                    <i class="bi bi-grid-3x3-gap"></i> Mixto
+                </button>
+            </div>
+        </div>
+
+        <!-- DETALLE DE PAGO -->
+        <div class="totales-card" id="detallePago">
+            <!-- Efectivo (default) -->
+            <div id="pagoEfectivo">
+                <label class="lbl">Monto recibido (Q)</label>
+                <div class="input-group-app" style="margin-bottom:10px">
+                    <span class="input-prefix">Q</span>
+                    <input class="input-app" id="efectivoRecibido" type="number" step="0.01"
+                           placeholder="0.00" oninput="calcularCambio()" style="font-size:1.125rem;font-weight:700" />
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+                    @foreach (var d in new[] { "100", "50", "20", "10", "5" })
+                    {
+                        <button class="btn-secondary-app" style="padding:4px 12px;font-size:.8125rem"
+                                onclick="addEfectivo(@d)">
+                            Q @d
+                        </button>
+                    }
+                    <button class="btn-secondary-app" style="padding:4px 12px;font-size:.8125rem"
+                            onclick="exacto()">
+                        Exacto
+                    </button>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#f0fdf4;border-radius:2px">
+                    <span style="font-size:.875rem;font-weight:600;color:#166534">Cambio</span>
+                    <span style="font-size:1.25rem;font-weight:700;color:#166534" id="cambioEfectivo">Q 0.00</span>
+                </div>
+            </div>
+
+            <!-- Tarjeta (oculto) -->
+            <div id="pagoTarjeta" style="display:none">
+                <div class="form-grid-2" style="gap:10px">
+                    <div>
+                        <label class="lbl">Tipo tarjeta</label>
+                        <select class="input-app" id="tipoTarjeta">
+                            <option value="CREDITO">Crédito</option>
+                            <option value="DEBITO">Débito</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Últimos 4 dígitos</label>
+                        <input class="input-app" id="digitosTarjeta" maxlength="4" placeholder="0000" />
+                    </div>
+                    <div>
+                        <label class="lbl">Banco</label>
+                        <input class="input-app" id="bancoTarjeta" placeholder="Banrural, BAC..." />
+                    </div>
+                    <div>
+                        <label class="lbl">No. Voucher</label>
+                        <input class="input-app" id="voucherTarjeta" placeholder="######" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transferencia (oculto) -->
+            <div id="pagoTransferencia" style="display:none">
+                <div class="form-grid-2" style="gap:10px">
+                    <div>
+                        <label class="lbl">Banco origen</label>
+                        <input class="input-app" id="bancoTransfer" placeholder="Banco del cliente" />
+                    </div>
+                    <div>
+                        <label class="lbl">No. referencia</label>
+                        <input class="input-app" id="refTransfer" placeholder="No. de transferencia" />
+                    </div>
+                    <div>
+                        <label class="lbl">Fecha transferencia</label>
+                        <input class="input-app" type="date" id="fechaTransfer" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cheque (oculto) -->
+            <div id="pagoCheque" style="display:none">
+                <div class="form-grid-2" style="gap:10px">
+                    <div>
+                        <label class="lbl">No. cheque</label>
+                        <input class="input-app" id="numCheque" placeholder="######" />
+                    </div>
+                    <div>
+                        <label class="lbl">Banco</label>
+                        <input class="input-app" id="bancoCheque" placeholder="Banco emisor" />
+                    </div>
+                    <div>
+                        <label class="lbl">Nombre del emisor</label>
+                        <input class="input-app" id="emisorCheque" placeholder="Nombre en el cheque" />
+                    </div>
+                    <div>
+                        <label class="lbl">Fecha del cheque</label>
+                        <input class="input-app" type="date" id="fechaCheque" />
+                    </div>
+                </div>
+                <label class="check-toggle" style="margin-top:10px">
+                    <input type="checkbox" id="esPosfechado"> Cheque posfechado
+                </label>
+            </div>
+
+            <!-- Vale / NC (oculto) -->
+            <div id="pagoVale" style="display:none">
+                <div class="alert-app info" style="margin-bottom:10px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div id="notaCreditoDisp">El cliente tiene Q 0.00 en notas de crédito disponibles.</div>
+                </div>
+                <div>
+                    <label class="lbl">Monto a aplicar (Q)</label>
+                    <div class="input-group-app">
+                        <span class="input-prefix">Q</span>
+                        <input class="input-app" id="montoVale" type="number" step="0.01" placeholder="0.00" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mixto (oculto) -->
+            <div id="pagoMixto" style="display:none">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <span style="font-size:.8125rem;font-weight:600">Pagos combinados</span>
+                    <button class="btn-secondary-app" style="padding:4px 10px;font-size:.75rem" onclick="abrirAgregarPagoMixto()">
+                        <i class="bi bi-plus"></i> Agregar pago
+                    </button>
+                </div>
+                <div id="listaPagosMixtos"></div>
+                <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--color-border)">
+                    <span style="font-size:.875rem;font-weight:600">Total cubierto</span>
+                    <span style="font-size:.875rem;font-weight:700;color:#0e7490" id="totalMixto">Q 0.00</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;margin-top:4px">
+                    <span style="font-size:.875rem;color:var(--color-text-muted)">Pendiente</span>
+                    <span style="font-size:.875rem;font-weight:700;color:#dc2626" id="pendienteMixto">Q 0.00</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTÓN COBRAR -->
+        <button class="btn-cobrar" id="btnCobrar" onclick="cobrar()" disabled>
+            <i class="bi bi-check-circle-fill"></i>
+            Cobrar — <span id="btnCobrarTotal">Q 0.00</span>
+        </button>
+
+        <!-- ACCIONES ADICIONALES -->
+        <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
+            <button class="btn-secondary-app" style="padding:5px 10px;font-size:.75rem" onclick="abrirDescuentoGlobal()">
+                <i class="bi bi-percent"></i> Descuento
+            </button>
+            <button class="btn-secondary-app" style="padding:5px 10px;font-size:.75rem" onclick="limpiarVenta()">
+                <i class="bi bi-trash"></i> Limpiar
+            </button>
+            <button class="btn-secondary-app" style="padding:5px 10px;font-size:.75rem" onclick="abrirNotaVenta()">
+                <i class="bi bi-chat-text"></i> Nota
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL BUSCAR CLIENTE
+══════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalBuscarCliente" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-people me-2"></i>Buscar cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div style="position:relative;margin-bottom:14px">
+                    <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                    <input class="input-app" style="padding-left:32px" id="inputBuscarCliente"
+                           placeholder="Buscar por nombre, NIT, DPI, teléfono..."
+                           oninput="buscarClienteModal(this.value)" />
+                </div>
+                <div id="resultadosCliente">
+                    <div class="empty-state"><i class="bi bi-search"></i><p>Escribe para buscar clientes</p></div>
+                </div>
+
+                <!-- Info del cliente seleccionado -->
+                <div id="infoClienteSelec" style="display:none;margin-top:14px">
+                    <div class="alert-app info" id="alertaCliente"></div>
+                    <div class="grid-3" style="gap:12px;margin-top:10px">
+                        <div class="stat-card">
+                            <div class="stat-label">Crédito disponible</div>
+                            <div class="stat-value" id="icCreditoDisp" style="font-size:1.125rem">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Saldo pendiente</div>
+                            <div class="stat-value" id="icSaldo" style="font-size:1.125rem;color:#d97706">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Última compra</div>
+                            <div class="stat-value" id="icUltimaCompra" style="font-size:.9375rem">—</div>
+                        </div>
+                    </div>
+                    <div style="margin-top:10px">
+                        <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted);margin-bottom:6px">
+                            Productos frecuentes
+                        </div>
+                        <div id="icProdFrecuentes" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary-app" data-bs-dismiss="modal" onclick="seleccionarCF()">
+                    <i class="bi bi-person"></i> Consumidor Final
+                </button>
+                <button class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DETALLE PRODUCTO (lote/serie) -->
+<div class="modal fade" id="modalDetalleProducto" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="dpNombre">Agregar producto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="dpProductoId" />
+                <input type="hidden" id="dpEsServicio" />
+
+                <!-- Stock disponible -->
+                <div id="dpStockInfo" class="alert-app info" style="margin-bottom:12px">
+                    <i class="bi bi-box-seam"></i>
+                    <div id="dpStockTexto">Cargando stock...</div>
+                </div>
+
+                <!-- Cantidad -->
+                <div style="margin-bottom:12px">
+                    <label class="lbl">Cantidad *</label>
+                    <input class="input-app" id="dpCantidad" type="number" step="0.01" value="1"
+                           style="font-size:1.25rem;font-weight:700;text-align:center" />
+                </div>
+
+                <!-- Lote (condicional) -->
+                <div id="bloqLote" style="display:none;margin-bottom:12px">
+                    <label class="lbl">Lote</label>
+                    <select class="input-app" id="dpLoteId">
+                        <option value="">FEFO automático</option>
+                    </select>
+                </div>
+
+                <!-- Serie (condicional) -->
+                <div id="bloqSerie" style="display:none;margin-bottom:12px">
+                    <label class="lbl">Número de serie *</label>
+                    <select class="input-app" id="dpSerieId">
+                        <option value="">Seleccionar serie...</option>
+                    </select>
+                </div>
+
+                <!-- Nota por línea -->
+                <div>
+                    <label class="lbl">Nota / instrucción (opcional)</label>
+                    <input class="input-app" id="dpNota" placeholder="Ej: Color rojo, sin garantía..." />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="confirmarAgregarProducto()">
+                    <i class="bi bi-cart-plus"></i> Agregar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DESCUENTO LÍNEA -->
+<div class="modal fade" id="modalDescuentoLinea" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:380px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Descuento en línea — <span id="dlProductoNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="dlItemIndex" />
+                <div class="form-grid-2" style="gap:10px">
+                    <div>
+                        <label class="lbl">Tipo de descuento</label>
+                        <select class="input-app" id="dlTipo" onchange="calcularDescuentoPreview()">
+                            <option value="PORCENTAJE">Porcentaje (%)</option>
+                            <option value="MONTO">Monto fijo (Q)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Valor</label>
+                        <input class="input-app" id="dlValor" type="number" step="0.01"
+                               oninput="calcularDescuentoPreview()" placeholder="0" />
+                    </div>
+                </div>
+                <div style="margin-top:10px">
+                    <label class="lbl">Motivo *</label>
+                    <input class="input-app" id="dlMotivo" placeholder="Motivo del descuento..." />
+                </div>
+                <div id="dlPreview" style="margin-top:10px;padding:10px;background:#f0fdf4;border-radius:2px;display:none">
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:.8125rem">Precio original:</span>
+                        <span style="font-weight:600" id="dlPrecioOrig">Q 0.00</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:.8125rem">Descuento:</span>
+                        <span style="font-weight:600;color:#dc2626" id="dlDescuento">-Q 0.00</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;border-top:1px solid #bbf7d0;padding-top:6px;margin-top:6px">
+                        <span style="font-size:.875rem;font-weight:700">Precio final:</span>
+                        <span style="font-size:.875rem;font-weight:700;color:#166534" id="dlPrecioFinal">Q 0.00</span>
+                    </div>
+                </div>
+                <div class="alert-app warning" style="margin-top:10px">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div>Si el precio resultante es menor al <strong>precio mínimo</strong>, se enviará solicitud de autorización al supervisor.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="aplicarDescuentoLinea()">
+                    <i class="bi bi-check-lg"></i> Aplicar descuento
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DESCUENTO GLOBAL -->
+<div class="modal fade" id="modalDescuentoGlobal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:360px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Descuento global a la venta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-grid-2" style="gap:10px">
+                    <div>
+                        <label class="lbl">Tipo</label>
+                        <select class="input-app" id="dgTipo">
+                            <option value="PORCENTAJE">Porcentaje (%)</option>
+                            <option value="MONTO">Monto fijo (Q)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Valor</label>
+                        <input class="input-app" id="dgValor" type="number" step="0.01" placeholder="0" />
+                    </div>
+                </div>
+                <div style="margin-top:10px">
+                    <label class="lbl">Motivo *</label>
+                    <input class="input-app" id="dgMotivo" placeholder="Motivo..." />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="aplicarDescuentoGlobal()">
+                    Aplicar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL AGREGAR PAGO MIXTO -->
+<div class="modal fade" id="modalPagoMixto" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:380px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Agregar forma de pago</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div style="margin-bottom:12px">
+                    <label class="lbl">Forma de pago</label>
+                    <select class="input-app" id="mixtoForma" onchange="mostrarCamposMixto()">
+                        <option value="EFECTIVO">Efectivo</option>
+                        <option value="TARJETA">Tarjeta</option>
+                        <option value="TRANSFERENCIA">Transferencia</option>
+                        <option value="CHEQUE">Cheque</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="lbl">Monto (Q) *</label>
+                    <div class="input-group-app">
+                        <span class="input-prefix">Q</span>
+                        <input class="input-app" id="mixtoMonto" type="number" step="0.01" placeholder="0.00" />
+                    </div>
+                </div>
+                <div id="camposMixtoExtra" style="margin-top:10px"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="agregarPagoMixto()">
+                    <i class="bi bi-plus"></i> Agregar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL NOTA DE VENTA -->
+<div class="modal fade" id="modalNotaVenta" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:380px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nota interna de la venta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <textarea class="input-app" id="notaVenta" rows="3"
+                          placeholder="Observaciones internas, instrucciones, referencias..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" data-bs-dismiss="modal">
+                    <i class="bi bi-floppy"></i> Guardar nota
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL VENTA COMPLETADA -->
+<div class="modal fade" id="modalVentaOK" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
+        <div class="modal-content">
+            <div class="modal-body" style="text-align:center;padding:36px 28px 24px">
+                <div style="width:60px;height:60px;background:#f0fdf4;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px">
+                    <i class="bi bi-check-circle-fill" style="font-size:1.75rem;color:#16a34a"></i>
+                </div>
+                <div style="font-size:1.125rem;font-weight:700;margin-bottom:8px">¡Venta completada!</div>
+                <div style="font-size:.875rem;color:var(--color-text-muted);margin-bottom:4px">
+                    No. de venta: <strong id="okNumeroVenta"></strong>
+                </div>
+                <div style="font-size:1.5rem;font-weight:700;color:#0e7490;margin:12px 0" id="okTotal"></div>
+                <div style="font-size:.875rem;color:var(--color-text-muted)" id="okCambio"></div>
+            </div>
+            <div class="modal-footer justify-content-center" style="gap:10px">
+                <button class="btn-secondary-app" onclick="imprimirTicket()">
+                    <i class="bi bi-printer"></i> Imprimir ticket
+                </button>
+                <button class="btn-primary-app" onclick="nuevaVenta()">
+                    <i class="bi bi-plus-lg"></i> Nueva venta
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+
+        async function post(url, data) {
+            const r = await fetch(url, {
+                method:'POST',
+                headers:{'Content-Type':'application/json','RequestVerificationToken':tok},
+                body: JSON.stringify(data)
+            });
+            return r.json();
+        }
+
+        // ══ ESTADO GLOBAL DE LA VENTA ══════════════════════════════
+        let items = [];          // Líneas de la venta
+        let clienteActual = null;
+        let tipoVenta = 'CONTADO';
+        let formaPago = 'EFECTIVO';
+        let pagosMixtos = [];
+        let descuentoGlobal = 0;
+        let descuentoGlobalMonto = false; // true = monto, false = porcentaje
+        let notaVenta = '';
+        let productoTmpPendiente = null;  // producto esperando modal lote/serie
+
+        // ══ CLIENTE ════════════════════════════════════════════════
+        function abrirBuscarCliente() {
+            document.getElementById('inputBuscarCliente').value = '';
+            document.getElementById('resultadosCliente').innerHTML =
+                '<div class="empty-state"><i class="bi bi-search"></i><p>Escribe para buscar clientes</p></div>';
+            document.getElementById('infoClienteSelec').style.display = 'none';
+            new bootstrap.Modal(document.getElementById('modalBuscarCliente')).show();
+        }
+
+        let busqClienteTimeout;
+        function buscarClienteModal(q) {
+            clearTimeout(busqClienteTimeout);
+            if (q.length < 2) return;
+            busqClienteTimeout = setTimeout(async () => {
+                const r = await fetch(`/POS/BuscarCliente?q=${encodeURIComponent(q)}`);
+                const lista = await r.json();
+                const div = document.getElementById('resultadosCliente');
+                div.innerHTML = lista.length
+                    ? lista.map(c => `
+                        <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--color-border-light);transition:background .1s"
+                             onmouseenter="this.style.background='#f8f9fa'" onmouseleave="this.style.background=''"
+                             onclick="seleccionarCliente(${c.id})">
+                            <div style="width:36px;height:36px;border-radius:2px;background:var(--color-accent-light);color:var(--color-accent);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">
+                                ${c.nombreComercial.charAt(0).toUpperCase()}
+                            </div>
+                            <div style="flex:1;min-width:0">
+                                <div style="font-weight:600;font-size:.875rem">${c.nombreComercial}</div>
+                                <div style="font-size:.75rem;color:var(--color-text-muted)">NIT: ${c.nIT} · ${c.telefono ?? ''}</div>
+                            </div>
+                            ${c.estadoCredito === 'BLOQUEADO_TOTAL'
+                                ? '<span class="badge-status badge-danger">Bloqueado</span>'
+                                : c.tieneCredito
+                                    ? `<span style="font-size:.75rem;color:#16a34a;font-weight:600">Créd. Q${c.creditoDisponible.toFixed(0)}</span>`
+                                    : ''}
+                        </div>`).join('')
+                    : '<div class="empty-state"><i class="bi bi-person-x"></i><p>No se encontraron clientes.</p></div>';
+            }, 300);
+        }
+
+        async function seleccionarCliente(id) {
+            const r = await fetch(`/POS/InfoCliente?id=${id}`);
+            const c = await r.json();
+            clienteActual = c;
+
+            // Alerta de bloqueo
+            if (c.estadoCredito === 'BLOQUEADO_TOTAL') {
+                document.getElementById('alertaCliente').className = 'alert-app danger';
+                document.getElementById('alertaCliente').innerHTML =
+                    `<i class="bi bi-x-circle-fill"></i><div><strong>Cliente BLOQUEADO:</strong> ${c.motivoBloqueo}</div>`;
+            } else if (c.estadoCredito === 'BLOQUEADO_PARCIAL') {
+                document.getElementById('alertaCliente').className = 'alert-app warning';
+                document.getElementById('alertaCliente').innerHTML =
+                    `<i class="bi bi-exclamation-triangle-fill"></i><div>Cliente bloqueado para crédito. Solo contado.</div>`;
+            } else {
+                document.getElementById('alertaCliente').className = 'alert-app success';
+                document.getElementById('alertaCliente').innerHTML =
+                    `<i class="bi bi-check-circle-fill"></i><div>Cliente <strong>${c.nombreComercial}</strong> · Clasificación ${c.clasificacionABC}</div>`;
+            }
+
+            document.getElementById('icCreditoDisp').textContent = 'Q ' + (c.creditoDisponible ?? 0).toFixed(2);
+            document.getElementById('icSaldo').textContent       = 'Q ' + c.saldoPendiente.toFixed(2);
+            document.getElementById('icUltimaCompra').textContent =
+                c.fechaUltimaCompra ? new Date(c.fechaUltimaCompra).toLocaleDateString('es-GT') : '—';
+
+            const frecDiv = document.getElementById('icProdFrecuentes');
+            frecDiv.innerHTML = (c.prodFrecuentes ?? []).map(p =>
+                `<span style="font-size:.75rem;padding:3px 8px;background:var(--color-border-light);border-radius:20px">${p.nombre}</span>`
+            ).join('');
+
+            document.getElementById('notaCreditoDisp').textContent =
+                `El cliente tiene Q ${(c.notasCredito ?? 0).toFixed(2)} en notas de crédito disponibles.`;
+
+            document.getElementById('infoClienteSelec').style.display = 'block';
+
+            // Cambiar lista de precio del cliente
+            if (c.listaPrecioId) {
+                const sel = document.getElementById('selLista');
+                if (sel) sel.value = c.listaPrecioId;
+            }
+
+            // Actualizar card cliente en POS
+            bootstrap.Modal.getInstance(document.getElementById('modalBuscarCliente'))?.hide();
+            document.getElementById('clienteAvatar').textContent = c.nombreComercial.charAt(0).toUpperCase();
+            document.getElementById('clienteNombre').textContent = c.nombreComercial;
+            document.getElementById('clienteMeta').textContent   =
+                `NIT: ${c.nIT} · ${c.tieneCredito ? `Crédito: Q ${(c.creditoDisponible ?? 0).toFixed(2)}` : 'Contado'}`;
+            document.getElementById('clienteCard').classList.add('activo');
+        }
+
+        function seleccionarCF() {
+            clienteActual = null;
+            document.getElementById('clienteAvatar').textContent = 'CF';
+            document.getElementById('clienteNombre').textContent = 'Consumidor Final';
+            document.getElementById('clienteMeta').textContent   = 'Sin NIT específico';
+            document.getElementById('clienteCard').classList.remove('activo');
+        }
+
+        function renderPosProductThumb(url, className = 'prod-result-icon') {
+            return url
+                ? `<div class="${className}"><img src="${url}" alt="Producto" loading="lazy" /></div>`
+                : `<div class="${className}"><i class="bi bi-box-seam"></i></div>`;
+        }
+
+        // ══ BUSCAR PRODUCTO ════════════════════════════════════════
+        let busqProdTimeout;
+        function buscarProducto(q) {
+            clearTimeout(busqProdTimeout);
+            const div = document.getElementById('prodResults');
+            if (q.length < 1) { div.style.display = 'none'; return; }
+            busqProdTimeout = setTimeout(async () => {
+                const listaId = document.getElementById('selLista').value || 1;
+                const r = await fetch(`/POS/BuscarProductoPOS?q=${encodeURIComponent(q)}&listaPrecioId=${listaId}`);
+                const lista = await r.json();
+                div.style.display = lista.length ? 'block' : 'none';
+                div.innerHTML = lista.map(p => `
+                    <div class="prod-result-item" onclick="iniciarAgregarProducto(${JSON.stringify(p).replace(/"/g,'&quot;')})">
+                        ${renderPosProductThumb(p.imagen)}
+                        <div class="prod-result-info">
+                            <div class="prod-result-name">${p.nombre}</div>
+                            <div class="prod-result-code">${p.codigo} · ${p.um} · Stock: <strong>${p.stockTotal}</strong></div>
+                        </div>
+                        <div class="prod-result-price">
+                            <strong>Q ${p.precio.toFixed(2)}</strong>
+                            <span>${p.tipoIVA}</span>
+                        </div>
+                    </div>`).join('');
+            }, 250);
+        }
+
+        function cerrarResultados() {
+            document.getElementById('prodResults').style.display = 'none';
+        }
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.prod-search-wrap')) cerrarResultados();
+        });
+
+        // ══ AGREGAR PRODUCTO ═══════════════════════════════════════
+        async function iniciarAgregarProducto(prod) {
+            cerrarResultados();
+            document.getElementById('inputBuscarProd').value = '';
+            productoTmpPendiente = prod;
+
+            // Si no tiene lote ni serie y no requiere doc → agregar directo
+            if (!prod.tieneLote && !prod.tieneSerie) {
+                agregarItemDirecto(prod, 1, null, null, '');
+                return;
+            }
+
+            // Cargar stock
+            const sr = await fetch(`/POS/StockRealtime?productoId=${prod.id}`);
+            const stock = await sr.json();
+
+            document.getElementById('dpProductoId').value  = prod.id;
+            document.getElementById('dpEsServicio').value  = prod.esServicio;
+            document.getElementById('dpNombre').textContent = prod.nombre;
+            document.getElementById('dpCantidad').value    = 1;
+            document.getElementById('dpNota').value        = '';
+            document.getElementById('dpStockTexto').innerHTML =
+                `Stock disponible: <strong>${stock.total}</strong> ${prod.um}` +
+                stock.stock.map(s => ` · ${s.bodega}: ${s.disponible}`).join('');
+            document.getElementById('dpStockInfo').className =
+                stock.total <= 0 ? 'alert-app danger' : stock.total < 5 ? 'alert-app warning' : 'alert-app info';
+
+            // Lotes
+            const bloqLote = document.getElementById('bloqLote');
+            if (prod.tieneLote) {
+                bloqLote.style.display = 'block';
+                const lr = await fetch(`/POS/LotesProducto?productoId=${prod.id}`);
+                const lotes = await lr.json();
+                const sel = document.getElementById('dpLoteId');
+                sel.innerHTML = '<option value="">FEFO automático</option>' +
+                    lotes.map(l => `<option value="${l.id}">${l.numeroLote}${l.vencimiento ? ' — Vence: ' + new Date(l.vencimiento).toLocaleDateString('es-GT') : ''} (${l.cantidadActual})</option>`).join('');
+            } else { bloqLote.style.display = 'none'; }
+
+            // Series
+            const bloqSerie = document.getElementById('bloqSerie');
+            if (prod.tieneSerie) {
+                bloqSerie.style.display = 'block';
+                const sr2 = await fetch(`/POS/SeriesProducto?productoId=${prod.id}`);
+                const series = await sr2.json();
+                const sel = document.getElementById('dpSerieId');
+                sel.innerHTML = '<option value="">Seleccionar...</option>' +
+                    series.map(s => `<option value="${s.id}">${s.numeroSerie}</option>`).join('');
+            } else { bloqSerie.style.display = 'none'; }
+
+            new bootstrap.Modal(document.getElementById('modalDetalleProducto')).show();
+        }
+
+        function confirmarAgregarProducto() {
+            const cant   = parseFloat(document.getElementById('dpCantidad').value) || 1;
+            const loteId = document.getElementById('dpLoteId')?.value ? parseInt(document.getElementById('dpLoteId').value) : null;
+            const serieId= document.getElementById('dpSerieId')?.value ? parseInt(document.getElementById('dpSerieId').value) : null;
+            const nota   = document.getElementById('dpNota').value;
+
+            if (productoTmpPendiente?.tieneSerie && !serieId) {
+                showToast('Debes seleccionar el número de serie.', 'warning');
+                return;
+            }
+
+            bootstrap.Modal.getInstance(document.getElementById('modalDetalleProducto'))?.hide();
+            agregarItemDirecto(productoTmpPendiente, cant, loteId, serieId, nota);
+            productoTmpPendiente = null;
+        }
+
+        function agregarItemDirecto(prod, cant, loteId, serieId, nota) {
+            // Verificar si ya existe el mismo producto (sin serie)
+            if (!prod.tieneSerie) {
+                const existing = items.find(i => i.productoId === prod.id);
+                if (existing) {
+                    existing.cantidad += cant;
+                    existing.total = (existing.cantidad * existing.precioUnitario) - existing.descuento;
+                    renderItems();
+                    recalcularTotales();
+                    showToast(`+${cant} agregado a ${prod.nombre}`, 'info');
+                    return;
+                }
+            }
+
+            const item = {
+                productoId: prod.id, codigo: prod.codigo, nombre: prod.nombre, imagen: prod.imagen ?? null,
+                um: prod.um, esServicio: prod.esServicio,
+                cantidad: cant, precioUnitario: prod.precio, precioOriginal: prod.precio,
+                precioMinimo: prod.precioMinimo ?? 0,
+                descuento: 0, motivoDescuento: '', iva: 0, total: cant * prod.precio,
+                loteId, serieId, nota, promoAplicada: null,
+                tieneLote: prod.tieneLote, tieneSerie: prod.tieneSerie
+            };
+            items.push(item);
+            renderItems();
+            recalcularTotales();
+            verificarPromociones();
+        }
+
+        // ══ RENDER TABLA ITEMS ═════════════════════════════════════
+        function renderItems() {
+            const tbody = document.getElementById('itemsTbody');
+            if (!items.length) {
+                tbody.innerHTML = `<tr id="rowVacio"><td colspan="7" style="text-align:center;padding:40px;color:var(--color-text-muted)">
+                    <i class="bi bi-cart" style="font-size:2rem;display:block;margin-bottom:8px"></i>
+                    Agrega productos buscando arriba o escaneando un código de barras
+                </td></tr>`;
+                return;
+            }
+            tbody.innerHTML = items.map((item, i) => `
+                <tr>
+                    <td style="color:var(--color-text-muted);font-size:.75rem">${i+1}</td>
+                    <td>
+                        <div class="item-product-cell">
+                            ${renderPosProductThumb(item.imagen, 'item-thumb')}
+                            <div>
+                                <div class="item-nombre">${item.nombre}</div>
+                                <div class="item-meta">${item.codigo}
+                                    ${item.promoAplicada ? `<span class="promo-tag"><i class="bi bi-tag-fill"></i>${item.promoAplicada}</span>` : ''}
+                                    ${item.nota ? `<span style="color:#0891b2;font-size:.75rem">Nota: ${item.nota}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="qty-ctrl">
+                            <button class="qty-btn" onclick="cambiarCant(${i},-1)"><i class="bi bi-dash"></i></button>
+                            <input class="qty-input" value="${item.cantidad}" type="number" min="0.01" step="0.01"
+                                   onchange="setCant(${i}, this.value)" />
+                            <button class="qty-btn" onclick="cambiarCant(${i},1)"><i class="bi bi-plus"></i></button>
+                        </div>
+                    </td>
+                    <td style="text-align:right">
+                        <input class="precio-edit" value="${item.precioUnitario.toFixed(2)}"
+                               onchange="setPrecio(${i}, this.value)"
+                               title="Precio editable. Doble clic para editar." />
+                    </td>
+                    <td style="text-align:right">
+                        ${item.descuento > 0
+                            ? `<span style="color:#dc2626;font-size:.8125rem">-Q ${item.descuento.toFixed(2)}</span>`
+                            : '<span style="color:var(--color-text-muted);font-size:.8125rem">—</span>'}
+                        <button class="btn-icon-app" style="margin-left:4px;width:22px;height:22px"
+                                onclick="abrirDescuentoLinea(${i})" title="Aplicar descuento">
+                            <i class="bi bi-percent" style="font-size:.6875rem"></i>
+                        </button>
+                    </td>
+                    <td style="text-align:right;font-weight:700">Q ${item.total.toFixed(2)}</td>
+                    <td>
+                        <button class="btn-icon-app" style="width:26px;height:26px" onclick="quitarItem(${i})">
+                            <i class="bi bi-trash" style="color:#dc2626;font-size:.75rem"></i>
+                        </button>
+                    </td>
+                </tr>`).join('');
+        }
+
+        function cambiarCant(i, delta) {
+            const nueva = Math.max(0.01, items[i].cantidad + delta);
+            items[i].cantidad = nueva;
+            items[i].total = (nueva * items[i].precioUnitario) - items[i].descuento;
+            renderItems(); recalcularTotales(); verificarPromociones();
+        }
+        function setCant(i, v) {
+            const nueva = Math.max(0.01, parseFloat(v) || 0.01);
+            items[i].cantidad = nueva;
+            items[i].total = (nueva * items[i].precioUnitario) - items[i].descuento;
+            recalcularTotales(); verificarPromociones();
+        }
+        function setPrecio(i, v) {
+            const p = parseFloat(v) || 0;
+            if (p < items[i].precioMinimo && items[i].precioMinimo > 0) {
+                showToast(`Precio por debajo del mínimo (Q ${items[i].precioMinimo.toFixed(2)}). Se solicitará autorización.`, 'warning');
+            }
+            items[i].precioUnitario = p;
+            items[i].total = (items[i].cantidad * p) - items[i].descuento;
+            recalcularTotales();
+        }
+        function quitarItem(i) {
+            items.splice(i, 1);
+            renderItems(); recalcularTotales();
+        }
+
+        // ══ TOTALES ════════════════════════════════════════════════
+        function recalcularTotales() {
+            const subtotal = items.reduce((s, i) => s + i.cantidad * i.precioOriginal, 0);
+            const descPromo= items.reduce((s, i) => s + i.descuento, 0);
+            let descManual = 0;
+            if (descuentoGlobal > 0) {
+                descManual = descuentoGlobalMonto
+                    ? descuentoGlobal
+                    : (subtotal - descPromo) * (descuentoGlobal / 100);
+            }
+            const base   = subtotal - descPromo - descManual;
+            const iva    = base * 0.12 / 1.12; // IVA incluido
+            const total  = base;
+
+            document.getElementById('totSubtotal').textContent = 'Q ' + subtotal.toFixed(2);
+            const rowDP = document.getElementById('rowDescuentoPromo');
+            if (descPromo > 0) { rowDP.style.display='flex'; document.getElementById('totDescPromo').textContent='-Q '+descPromo.toFixed(2); }
+            else rowDP.style.display = 'none';
+            const rowDM = document.getElementById('rowDescuentoManual');
+            if (descManual > 0) { rowDM.style.display='flex'; document.getElementById('totDescManual').textContent='-Q '+descManual.toFixed(2); }
+            else rowDM.style.display = 'none';
+            document.getElementById('totIVA').textContent   = 'Q ' + iva.toFixed(2);
+            document.getElementById('totTotal').textContent = 'Q ' + total.toFixed(2);
+            document.getElementById('btnCobrarTotal').textContent = 'Q ' + total.toFixed(2);
+            document.getElementById('btnCobrar').disabled = items.length === 0;
+
+            calcularCambio();
+            actualizarMixto();
+        }
+
+        // ══ DESCUENTOS ═════════════════════════════════════════════
+        function abrirDescuentoLinea(i) {
+            document.getElementById('dlItemIndex').value = i;
+            document.getElementById('dlProductoNombre').textContent = items[i].nombre;
+            document.getElementById('dlValor').value = '';
+            document.getElementById('dlMotivo').value = '';
+            document.getElementById('dlPreview').style.display = 'none';
+            document.getElementById('dlPrecioOrig').textContent = 'Q ' + (items[i].precioUnitario * items[i].cantidad).toFixed(2);
+            new bootstrap.Modal(document.getElementById('modalDescuentoLinea')).show();
+        }
+
+        function calcularDescuentoPreview() {
+            const i = parseInt(document.getElementById('dlItemIndex').value);
+            const tipo = document.getElementById('dlTipo').value;
+            const val  = parseFloat(document.getElementById('dlValor').value) || 0;
+            const base = items[i].precioUnitario * items[i].cantidad;
+            const desc = tipo === 'PORCENTAJE' ? base * (val / 100) : val;
+            const final = base - desc;
+            document.getElementById('dlDescuento').textContent  = '-Q ' + desc.toFixed(2);
+            document.getElementById('dlPrecioFinal').textContent = 'Q ' + final.toFixed(2);
+            document.getElementById('dlPreview').style.display = 'block';
+        }
+
+        async function aplicarDescuentoLinea() {
+            const i = parseInt(document.getElementById('dlItemIndex').value);
+            const tipo = document.getElementById('dlTipo').value;
+            const val  = parseFloat(document.getElementById('dlValor').value) || 0;
+            const motivo = document.getElementById('dlMotivo').value;
+            if (!motivo) { showToast('El motivo es obligatorio.', 'warning'); return; }
+
+            const base = items[i].precioUnitario * items[i].cantidad;
+            const desc = tipo === 'PORCENTAJE' ? base * (val / 100) : val;
+            const precioResultante = items[i].precioUnitario - (tipo === 'PORCENTAJE' ? items[i].precioUnitario * val/100 : val/items[i].cantidad);
+
+            // Verificar si requiere autorización
+            if (items[i].precioMinimo > 0 && precioResultante < items[i].precioMinimo) {
+                const codigoSol = await post('/POS/SolicitarDescuento', {
+                    ProductoId: items[i].productoId,
+                    Descuento: val,
+                    Motivo: motivo,
+                    CajeroNombre: '@User.Identity?.Name'
+                });
+                showToast(`Descuento solicitado al supervisor. Código: ${codigoSol.codigoSolicitud}`, 'info');
+            }
+
+            items[i].descuento = desc;
+            items[i].motivoDescuento = motivo;
+            items[i].total = base - desc;
+            bootstrap.Modal.getInstance(document.getElementById('modalDescuentoLinea'))?.hide();
+            renderItems(); recalcularTotales();
+        }
+
+        function abrirDescuentoGlobal() {
+            new bootstrap.Modal(document.getElementById('modalDescuentoGlobal')).show();
+        }
+        function aplicarDescuentoGlobal() {
+            const tipo = document.getElementById('dgTipo').value;
+            const val  = parseFloat(document.getElementById('dgValor').value) || 0;
+            if (!document.getElementById('dgMotivo').value) { showToast('El motivo es obligatorio.', 'warning'); return; }
+            descuentoGlobal = val;
+            descuentoGlobalMonto = tipo === 'MONTO';
+            bootstrap.Modal.getInstance(document.getElementById('modalDescuentoGlobal'))?.hide();
+            recalcularTotales();
+            showToast('Descuento global aplicado.', 'success');
+        }
+
+        // ══ PROMOCIONES ════════════════════════════════════════════
+        async function verificarPromociones() {
+            if (!items.length) return;
+            const promoItems = items.map(i => ({ ProductoId: i.productoId, Cantidad: i.cantidad, PrecioUnitario: i.precioUnitario }));
+            const r = await post('/POS/AplicarPromociones', { Items: promoItems });
+            r.forEach(desc => {
+                if (desc.tipo === 'PORCENTAJE' || desc.tipo === 'TOTAL_FACTURA') {
+                    const item = items.find(i => i.productoId === desc.productId) ?? items[0];
+                    if (item && desc.tipo !== 'TOTAL_FACTURA') {
+                        item.descuento = Math.max(item.descuento, desc.descuento);
+                        item.promoAplicada = desc.nombre;
+                        item.total = (item.cantidad * item.precioUnitario) - item.descuento;
+                    }
+                }
+            });
+            renderItems(); recalcularTotales();
+        }
+
+        // ══ TIPO VENTA ═════════════════════════════════════════════
+        function setTipoVenta(tipo) {
+            tipoVenta = tipo;
+            document.querySelectorAll('.venta-tipo-btn').forEach(b => b.classList.remove('activo'));
+            const ids = { CONTADO:'btnContado', CREDITO:'btnCredito', ENTREGA_FUTURA:'btnEntregaFutura' };
+            document.getElementById(ids[tipo])?.classList.add('activo');
+        }
+
+        // ══ FORMA DE PAGO ══════════════════════════════════════════
+        function selPago(forma) {
+            formaPago = forma;
+            document.querySelectorAll('.pago-btn').forEach(b => b.classList.remove('activo'));
+            const ids = { EFECTIVO:'btnPagoEfectivo', TARJETA:'btnPagoTarjeta', TRANSFERENCIA:'btnPagoTransfer', CHEQUE:'btnPagoCheque', VALE:'btnPagoVale', MIXTO:'btnPagoMixto' };
+            document.getElementById(ids[forma])?.classList.add('activo');
+
+            const paneles = ['pagoEfectivo','pagoTarjeta','pagoTransferencia','pagoCheque','pagoVale','pagoMixto'];
+            const mapa = { EFECTIVO:'pagoEfectivo', TARJETA:'pagoTarjeta', TRANSFERENCIA:'pagoTransferencia', CHEQUE:'pagoCheque', VALE:'pagoVale', MIXTO:'pagoMixto' };
+            paneles.forEach(p => document.getElementById(p).style.display = 'none');
+            document.getElementById(mapa[forma]).style.display = 'block';
+        }
+
+        function calcularCambio() {
+            const total = parseFloat(document.getElementById('totTotal').textContent.replace('Q ','')) || 0;
+            const recibido = parseFloat(document.getElementById('efectivoRecibido').value) || 0;
+            const cambio = Math.max(0, recibido - total);
+            document.getElementById('cambioEfectivo').textContent = 'Q ' + cambio.toFixed(2);
+        }
+        function addEfectivo(monto) {
+            const current = parseFloat(document.getElementById('efectivoRecibido').value) || 0;
+            document.getElementById('efectivoRecibido').value = (current + monto).toFixed(2);
+            calcularCambio();
+        }
+        function exacto() {
+            const total = parseFloat(document.getElementById('totTotal').textContent.replace('Q ','')) || 0;
+            document.getElementById('efectivoRecibido').value = total.toFixed(2);
+            calcularCambio();
+        }
+
+        // ══ PAGO MIXTO ═════════════════════════════════════════════
+        function abrirAgregarPagoMixto() {
+            document.getElementById('mixtoForma').value = 'EFECTIVO';
+            document.getElementById('mixtoMonto').value = '';
+            mostrarCamposMixto();
+            new bootstrap.Modal(document.getElementById('modalPagoMixto')).show();
+        }
+
+        function mostrarCamposMixto() {
+            const forma = document.getElementById('mixtoForma').value;
+            const div = document.getElementById('camposMixtoExtra');
+            const templates = {
+                TARJETA: `<div class="form-grid-2" style="gap:8px">
+                    <div><label class="lbl">Banco</label><input class="input-app mixto-banco" placeholder="Banco" /></div>
+                    <div><label class="lbl">Voucher</label><input class="input-app mixto-voucher" placeholder="######" /></div>
+                </div>`,
+                TRANSFERENCIA: `<div><label class="lbl">Referencia</label><input class="input-app mixto-ref" placeholder="No. transferencia" /></div>`,
+                CHEQUE: `<div><label class="lbl">No. cheque</label><input class="input-app mixto-cheque" placeholder="######" /></div>`,
+                EFECTIVO: ''
+            };
+            div.innerHTML = templates[forma] || '';
+        }
+
+        function agregarPagoMixto() {
+            const forma = document.getElementById('mixtoForma').value;
+            const monto = parseFloat(document.getElementById('mixtoMonto').value) || 0;
+            if (!monto) { showToast('Ingresa un monto válido.', 'warning'); return; }
+            pagosMixtos.push({ FormaPago: forma, Monto: monto });
+            bootstrap.Modal.getInstance(document.getElementById('modalPagoMixto'))?.hide();
+            actualizarMixto();
+        }
+
+        function actualizarMixto() {
+            const total = parseFloat(document.getElementById('totTotal').textContent.replace('Q ','')) || 0;
+            const cubierto = pagosMixtos.reduce((s, p) => s + p.Monto, 0);
+            const pendiente = Math.max(0, total - cubierto);
+
+            document.getElementById('totalMixto').textContent    = 'Q ' + cubierto.toFixed(2);
+            document.getElementById('pendienteMixto').textContent = 'Q ' + pendiente.toFixed(2);
+
+            document.getElementById('listaPagosMixtos').innerHTML = pagosMixtos.map((p, i) => `
+                <div class="pago-mixto-item">
+                    <span class="pago-forma-tag">${p.FormaPago}</span>
+                    <span style="flex:1;font-size:.875rem;font-weight:500">Q ${p.Monto.toFixed(2)}</span>
+                    <button class="btn-icon-app" style="width:24px;height:24px" onclick="quitarPagoMixto(${i})">
+                        <i class="bi bi-x" style="color:#dc2626"></i>
+                    </button>
+                </div>`).join('') || '<div style="font-size:.8125rem;color:var(--color-text-muted)">Sin pagos agregados</div>';
+        }
+
+        function quitarPagoMixto(i) {
+            pagosMixtos.splice(i, 1);
+            actualizarMixto();
+        }
+
+        // ══ COBRAR ═════════════════════════════════════════════════
+        async function cobrar() {
+            if (!items.length) { showToast('Agrega productos antes de cobrar.', 'warning'); return; }
+
+            const totalStr = document.getElementById('totTotal').textContent.replace('Q ','');
+            const total  = parseFloat(totalStr) || 0;
+            const subStr = document.getElementById('totSubtotal').textContent.replace('Q ','');
+            const subtotal = parseFloat(subStr) || 0;
+            const descStr  = document.getElementById('totDescPromo').textContent.replace('-Q ','') || '0';
+            const descTotal= parseFloat(descStr) || 0;
+            const ivaStr   = document.getElementById('totIVA').textContent.replace('Q ','');
+            const iva      = parseFloat(ivaStr) || 0;
+
+            // Construir pagos
+            let pagos = [];
+            if (formaPago === 'EFECTIVO') {
+                const recibido = parseFloat(document.getElementById('efectivoRecibido').value) || 0;
+                const cambio   = Math.max(0, recibido - total);
+                if (recibido < total) { showToast('El monto recibido es insuficiente.', 'warning'); return; }
+                pagos = [{ FormaPago:'EFECTIVO', Monto: recibido, Cambio: cambio }];
+            } else if (formaPago === 'TARJETA') {
+                pagos = [{ FormaPago:'TARJETA', Monto: total,
+                    Banco: document.getElementById('bancoTarjeta').value,
+                    TipoTarjeta: document.getElementById('tipoTarjeta').value,
+                    UltimosDigitos: document.getElementById('digitosTarjeta').value,
+                    NumeroVoucher: document.getElementById('voucherTarjeta').value
+                }];
+            } else if (formaPago === 'TRANSFERENCIA') {
+                pagos = [{ FormaPago:'TRANSFERENCIA', Monto: total,
+                    BancoOrigen: document.getElementById('bancoTransfer').value,
+                    NumeroReferencia: document.getElementById('refTransfer').value,
+                    FechaCheque: document.getElementById('fechaTransfer').value
+                }];
+            } else if (formaPago === 'CHEQUE') {
+                pagos = [{ FormaPago:'CHEQUE', Monto: total,
+                    NumeroCheque: document.getElementById('numCheque').value,
+                    BancoCheque: document.getElementById('bancoCheque').value,
+                    NombreEmisor: document.getElementById('emisorCheque').value,
+                    FechaCheque: document.getElementById('fechaCheque').value,
+                    EsPosfechado: document.getElementById('esPosfechado').checked
+                }];
+            } else if (formaPago === 'VALE') {
+                pagos = [{ FormaPago:'VALE', Monto: parseFloat(document.getElementById('montoVale').value) || total }];
+            } else if (formaPago === 'MIXTO') {
+                pagos = pagosMixtos;
+                const cubierto = pagos.reduce((s,p) => s+p.Monto, 0);
+                if (cubierto < total - 0.01) { showToast(`Falta cubrir Q ${(total - cubierto).toFixed(2)} en el pago mixto.`, 'warning'); return; }
+            } else if (tipoVenta === 'CREDITO') {
+                pagos = [{ FormaPago:'CREDITO', Monto: total }];
+            }
+
+            const dto = {
+                ClienteId: clienteActual?.id ?? 0,
+                VendedorId: parseInt(document.getElementById('selVendedor').value) || 0,
+                ListaPrecioId: parseInt(document.getElementById('selLista').value) || 1,
+                TipoVenta: tipoVenta,
+                BodegaId: 1, // TODO: Selección dinámica
+                Subtotal: subtotal,
+                DescuentoTotal: descTotal,
+                IVA: iva,
+                Total: total,
+                Observaciones: document.getElementById('notaVenta').value,
+                Items: items.map(i => ({
+                    ProductoId: i.productoId, LoteId: i.loteId, SerieId: i.serieId,
+                    Cantidad: i.cantidad, PrecioUnitario: i.precioUnitario,
+                    PrecioOriginal: i.precioOriginal, Descuento: i.descuento,
+                    MotivoDescuento: i.motivoDescuento, IVA: i.iva, Total: i.total,
+                    Nota: i.nota, EsServicio: i.esServicio
+                })),
+                Pagos: pagos
+            };
+
+            const r = await post('/POS/ProcesarVenta', dto);
+            if (r.ok) {
+                const cambio = pagos.find(p => p.FormaPago==='EFECTIVO')?.Cambio ?? 0;
+                document.getElementById('okNumeroVenta').textContent = r.numeroVenta;
+                document.getElementById('okTotal').textContent = 'Q ' + total.toFixed(2);
+                document.getElementById('okCambio').textContent = cambio > 0 ? `Cambio: Q ${cambio.toFixed(2)}` : '';
+                new bootstrap.Modal(document.getElementById('modalVentaOK')).show();
+            } else if (r.requiereAutorizacion) {
+                showConfirm({
+                    title: 'Límite de crédito excedido',
+                    msg: r.msg + ' ¿Proceder con autorización especial?',
+                    type: 'warning',
+                    btnText: 'Proceder con autorización',
+                    onConfirm: async () => {
+                        dto.AutorizacionCredito = true;
+                        const r2 = await post('/POS/ProcesarVenta', dto);
+                        if (r2.ok) { document.getElementById('okNumeroVenta').textContent = r2.numeroVenta; new bootstrap.Modal(document.getElementById('modalVentaOK')).show(); }
+                        else showToast(r2.msg, 'danger');
+                    }
+                });
+            } else {
+                showToast(r.msg, 'danger');
+            }
+        }
+
+        // ══ NUEVA VENTA / LIMPIAR ══════════════════════════════════
+        function nuevaVenta() {
+            bootstrap.Modal.getInstance(document.getElementById('modalVentaOK'))?.hide();
+            items = []; pagosMixtos = []; descuentoGlobal = 0;
+            clienteActual = null;
+            seleccionarCF();
+            renderItems(); recalcularTotales();
+            selPago('EFECTIVO');
+            setTipoVenta('CONTADO');
+            document.getElementById('efectivoRecibido').value = '';
+            document.getElementById('cambioEfectivo').textContent = 'Q 0.00';
+            document.getElementById('inputBuscarProd').value = '';
+        }
+
+        function limpiarVenta() {
+            if (!items.length) return;
+            showConfirm({
+                title: '¿Limpiar la venta?',
+                msg: 'Se eliminarán todos los productos del carrito.',
+                type: 'warning',
+                btnText: 'Limpiar',
+                onConfirm: () => { items = []; renderItems(); recalcularTotales(); }
+            });
+        }
+
+        function abrirNotaVenta() {
+            new bootstrap.Modal(document.getElementById('modalNotaVenta')).show();
+        }
+
+        function imprimirTicket() {
+            window.print();
+        }
+
+        function recalcularPrecios() {
+            // Al cambiar la lista, actualizar precios de items en pantalla
+            showToast('Lista de precio actualizada. Los precios se recalcularán al agregar nuevos productos.', 'info');
+        }
+    </script>
+}

@@ -1,0 +1,546 @@
+﻿@{
+    ViewData["Title"] = "Garantías y Servicio";
+    ViewData["Breadcrumb"] = "Comercial";
+    var ordenes = (List<SistemaERP.Models.OrdenServicio>)ViewBag.Ordenes;
+    var garantias = (List<SistemaERP.Models.Garantia>)ViewBag.Garantias;
+    var clientes = (List<SistemaERP.Models.Cliente>)ViewBag.Clientes;
+    var productos = (List<SistemaERP.Models.Producto>)ViewBag.Productos;
+    var kpis = ViewBag.Kpis;
+}
+<style>
+    .os-estado {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: .75rem;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 20px
+    }
+
+        .os-estado::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0
+        }
+
+    .os-RECIBIDO {
+        background: #ecfeff;
+        color: #0891b2
+    }
+
+        .os-RECIBIDO::before {
+            background: #0891b2
+        }
+
+    .os-EN_DIAGNOSTICO {
+        background: #fffbeb;
+        color: #d97706
+    }
+
+        .os-EN_DIAGNOSTICO::before {
+            background: #d97706
+        }
+
+    .os-EN_REPARACION {
+        background: #fff7ed;
+        color: #ea580c
+    }
+
+        .os-EN_REPARACION::before {
+            background: #ea580c
+        }
+
+    .os-LISTO {
+        background: #f0fdf4;
+        color: #16a34a
+    }
+
+        .os-LISTO::before {
+            background: #16a34a
+        }
+
+    .os-ENTREGADO {
+        background: #f1f5f9;
+        color: #64748b
+    }
+
+        .os-ENTREGADO::before {
+            background: #9ca3af
+        }
+
+    .garantia-vigente {
+        background: #f0fdf4;
+        border-left: 3px solid #16a34a;
+        padding: 8px 12px;
+        border-radius: 2px;
+        font-size: .8125rem
+    }
+
+    .garantia-vencida {
+        background: #fef2f2;
+        border-left: 3px solid #dc2626;
+        padding: 8px 12px;
+        border-radius: 2px;
+        font-size: .8125rem
+    }
+
+    .form-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px
+    }
+
+    .form-grid-3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px
+    }
+
+    .form-section {
+        border: 1px solid var(--color-border-light);
+        border-radius: 2px;
+        padding: 14px 16px;
+        margin-bottom: 14px
+    }
+
+    .form-section-title {
+        font-size: .75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: var(--color-text-muted);
+        margin-bottom: 12px
+    }
+
+    .inner-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: .8125rem
+    }
+
+        .inner-table th {
+            background: var(--color-border-light);
+            padding: 7px 10px;
+            font-size: .6875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--color-text-muted);
+            border-bottom: 1px solid var(--color-border)
+        }
+
+        .inner-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--color-border-light);
+            vertical-align: middle
+        }
+
+        .inner-table tr:last-child td {
+            border-bottom: none
+        }
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Garantías y Servicio Posventa</h1>
+        <p class="page-subtitle">@ordenes.Count orden(es) de servicio · Validación automática de garantías</p>
+    </div>
+    <div class="page-actions">
+        <button class="btn-secondary-app" onclick="abrirVerificar()">
+            <i class="bi bi-shield-check"></i> Verificar garantía
+        </button>
+        <button class="btn-primary-app" onclick="abrirCrear()">
+            <i class="bi bi-plus-lg"></i> Nueva orden de servicio
+        </button>
+    </div>
+</div>
+
+<!-- KPIs -->
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">
+    <div class="stat-card" style="border-left:3px solid #0891b2">
+        <div class="stat-label">En servicio</div>
+        <div class="stat-value">@kpis.enServicio</div>
+        <div class="stat-sub">órdenes activas</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #d97706">
+        <div class="stat-label">Garantías por vencer (30d)</div>
+        <div class="stat-value">@kpis.vencenSemana</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #dc2626">
+        <div class="stat-label">Entregas atrasadas</div>
+        <div class="stat-value">@kpis.sinResolver</div>
+    </div>
+</div>
+
+<!-- TABLA ÓRDENES DE SERVICIO -->
+<div class="card">
+    <div class="table-wrap">
+        @if (!ordenes.Any())
+        {
+            <div class="empty-state">
+                <i class="bi bi-tools"></i><p>Sin órdenes de servicio.</p>
+                <button class="btn-primary-app" onclick="abrirCrear()" style="margin-top:12px"><i class="bi bi-plus-lg"></i> Nueva orden</button>
+            </div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Cliente</th>
+                        <th>Producto / Serie</th>
+                        <th>Tipo</th>
+                        <th>Síntomas</th>
+                        <th>Fecha entrada</th>
+                        <th>Entrega prom.</th>
+                        <th style="text-align:right">Costo</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center;width:140px">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in ordenes)
+                    {
+                        bool atrasada = o.FechaEntregaPrometida.Date < DateTime.Today && o.Estado != "ENTREGADO";
+                        <tr style="@(atrasada ? "background:#fff8f8" : "")">
+                            <td style="font-weight:500">@o.Cliente?.NombreComercial</td>
+                            <td>
+                                <div style="font-size:.875rem;font-weight:500">@o.Producto?.Nombre</div>
+                                @if (!string.IsNullOrEmpty(o.NumeroSerie))
+                                {
+                                    <div style="font-family:monospace;font-size:.75rem;color:#9ca3af">S/N: @o.NumeroSerie</div>
+                                }
+                            </td>
+                            <td>
+                                <span class="metodo-badge" style="background:@(o.TipoServicio == "GARANTIA" ? "#f0fdf4" : "#eff6ff");color:@(o.TipoServicio == "GARANTIA" ? "#16a34a" : "#2563eb")">
+                                    @o.TipoServicio
+                                </span>
+                            </td>
+                            <td style="font-size:.8125rem;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@o.SintomasReportados</td>
+                            <td style="font-size:.8125rem">@o.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td style="font-size:.8125rem;color:@(atrasada ? "#dc2626" : "inherit");font-weight:@(atrasada ? "700" : "400")">
+                                @o.FechaEntregaPrometida.ToString("dd/MM/yyyy")
+                                @if (atrasada)
+                                {
+                                    <text> ⚠</text>
+                                }
+                            </td>
+                            <td style="text-align:right;font-size:.8125rem">
+                                @(o.TotalServicio.HasValue ? "Q " + o.TotalServicio.Value.ToString("N2") : "—")
+                            </td>
+                            <td style="text-align:center">
+                                <span class="os-estado os-@o.Estado">@o.Estado.Replace("_", " ")</span>
+                            </td>
+                            <td style="text-align:center">
+                                <div style="display:flex;gap:4px;justify-content:center">
+                                    <button class="btn-icon-app" title="Actualizar estado" onclick="abrirActualizar(@o.Id,'@o.Estado','@o.Producto?.Nombre.Replace("'", "\\'")')">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    @if (o.Estado == "LISTO")
+                                    {
+                                        <button class="btn-icon-app" title="Marcar entregado" onclick="marcarEntregado(@o.Id)">
+                                            <i class="bi bi-check-circle" style="color:#16a34a"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<!-- MODAL CREAR ORDEN DE SERVICIO -->
+<div class="modal fade" id="modalCrear" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-tools me-2" style="color:#0e7490"></i>Nueva Orden de Servicio</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="form-section">
+                    <div class="form-section-title">Datos del servicio</div>
+                    <div class="form-grid-2">
+                        <div>
+                            <label class="lbl">Cliente *</label>
+                            <select class="input-app" id="osClienteId">
+                                <option value="0">Seleccionar...</option>
+                                @foreach (var c in clientes)
+                                {
+                                    <option value="@c.Id">@c.NombreComercial</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Producto *</label>
+                            <select class="input-app" id="osProductoId" onchange="verificarGarantiaAuto()">
+                                <option value="0">Seleccionar...</option>
+                                @foreach (var p in productos)
+                                {
+                                    <option value="@p.Id">@p.Nombre (@p.Codigo)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-grid-2" style="margin-top:10px">
+                        <div>
+                            <label class="lbl">Número de serie</label>
+                            <input class="input-app" id="osNumSerie" placeholder="S/N (opcional)" oninput="verificarGarantiaAuto()" />
+                        </div>
+                        <div>
+                            <label class="lbl">Días estimados de reparación</label>
+                            <input class="input-app" id="osDias" type="number" value="7" min="1" />
+                        </div>
+                    </div>
+                </div>
+                <!-- Resultado verificación garantía -->
+                <div id="resultGarantia" style="display:none;margin-bottom:14px"></div>
+                <div class="form-section">
+                    <div class="form-section-title">Síntomas reportados</div>
+                    <textarea class="input-app" id="osSintomas" rows="3"
+                              placeholder="Describe el problema tal como lo reporta el cliente..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarOrden()">
+                    <i class="bi bi-floppy"></i> Crear orden de servicio
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ACTUALIZAR ESTADO -->
+<div class="modal fade" id="modalActualizar" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Actualizar — <span id="actProductoNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="actOrdenId" />
+                <div style="margin-bottom:12px">
+                    <label class="lbl">Nuevo estado *</label>
+                    <select class="input-app" id="actEstado">
+                        <option value="EN_DIAGNOSTICO">En diagnóstico</option>
+                        <option value="EN_REPARACION">En reparación</option>
+                        <option value="LISTO">Listo para entregar</option>
+                        <option value="ENTREGADO">Entregado</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label class="lbl">Diagnóstico técnico</label>
+                    <textarea class="input-app" id="actDiagnostico" rows="2" placeholder="Describe el diagnóstico..."></textarea>
+                </div>
+                <div class="form-grid-2">
+                    <div>
+                        <label class="lbl">Costo repuestos (Q)</label>
+                        <div style="position:relative">
+                            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                            <input class="input-app" id="actCostoRep" type="number" step="0.01" value="0" style="padding-left:26px" oninput="calcTotal()" />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="lbl">Mano de obra (Q)</label>
+                        <div style="position:relative">
+                            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                            <input class="input-app" id="actCostoMO" type="number" step="0.01" value="0" style="padding-left:26px" oninput="calcTotal()" />
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top:10px;padding:10px;background:#f8f9fa;border-radius:2px;display:flex;justify-content:space-between">
+                    <span style="font-weight:600">Total servicio:</span>
+                    <span style="font-size:1.125rem;font-weight:800;color:#0e7490" id="actTotal">Q 0.00</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarActualizacion()">
+                    <i class="bi bi-floppy"></i> Actualizar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL VERIFICAR GARANTÍA -->
+<div class="modal fade" id="modalVerificar" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-shield-check me-2" style="color:#0e7490"></i>Verificar Garantía</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-grid-2" style="margin-bottom:10px">
+                    <div>
+                        <label class="lbl">Cliente *</label>
+                        <select class="input-app" id="verClienteId">
+                            <option value="0">Seleccionar...</option>
+                            @foreach (var c in clientes)
+                            {
+                                <option value="@c.Id">@c.NombreComercial</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Producto *</label>
+                        <select class="input-app" id="verProductoId">
+                            <option value="0">Seleccionar...</option>
+                            @foreach (var p in productos)
+                            {
+                                <option value="@p.Id">@p.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label class="lbl">Número de serie</label>
+                    <input class="input-app" id="verSerie" placeholder="Opcional" />
+                </div>
+                <button class="btn-primary-app" onclick="verificarGarantia()" style="width:100%;justify-content:center">
+                    <i class="bi bi-search"></i> Verificar
+                </button>
+                <div id="resultVerificacion" style="margin-top:14px"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+        async function post(url, d) {
+            const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+            return r.json();
+        }
+
+        // ── Crear orden ────────────────────────────────────────────
+        function abrirCrear() {
+            document.getElementById('osClienteId').value='0';
+            document.getElementById('osProductoId').value='0';
+            document.getElementById('osNumSerie').value='';
+            document.getElementById('osSintomas').value='';
+            document.getElementById('osDias').value='7';
+            document.getElementById('resultGarantia').style.display='none';
+            new bootstrap.Modal(document.getElementById('modalCrear')).show();
+        }
+
+        let garantiaTimer;
+        async function verificarGarantiaAuto() {
+            clearTimeout(garantiaTimer);
+            garantiaTimer = setTimeout(async () => {
+                const clienteId = parseInt(document.getElementById('osClienteId').value)||0;
+                const productoId= parseInt(document.getElementById('osProductoId').value)||0;
+                const serie     = document.getElementById('osNumSerie').value;
+                if (!clienteId || !productoId) return;
+                const r = await fetch(`/Garantias/VerificarGarantia?clienteId=${clienteId}&productoId=${productoId}&numeroSerie=${encodeURIComponent(serie)}`);
+                const data = await r.json();
+                const div = document.getElementById('resultGarantia');
+                div.style.display='block';
+                div.innerHTML = data.tieneGarantia
+                    ? `<div class="${data.vigente?'garantia-vigente':'garantia-vencida'}">
+                        <div style="font-weight:700">${data.vigente?'✓ '+data.msg:'⚠ '+data.msg}</div>
+                        <div>Vence: ${data.vence} · Plazo: ${data.plazoMeses} meses · Días restantes: ${data.diasRestantes}</div>
+                        ${data.condiciones?'<div>Condiciones: '+data.condiciones+'</div>':''}
+                       </div>`
+                    : `<div style="background:#fef2f2;border-left:3px solid #dc2626;padding:8px 12px;border-radius:2px;font-size:.8125rem;color:#991b1b">
+                        ✗ ${data.msg}
+                       </div>`;
+            }, 600);
+        }
+
+        async function guardarOrden() {
+            const dto = {
+                ClienteId: parseInt(document.getElementById('osClienteId').value)||0,
+                ProductoId: parseInt(document.getElementById('osProductoId').value)||0,
+                NumeroSerie: document.getElementById('osNumSerie').value||null,
+                Sintomas: document.getElementById('osSintomas').value,
+                DiasEntrega: parseInt(document.getElementById('osDias').value)||7
+            };
+            if (!dto.ClienteId||!dto.ProductoId||!dto.Sintomas) { showToast('Completa todos los campos obligatorios.','warning'); return; }
+            const r = await post('/Garantias/CrearOrdenServicio', dto);
+            if (r.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('modalCrear'))?.hide();
+                showToast(r.msg,'success');
+                setTimeout(()=>location.reload(),800);
+            } else showToast(r.msg,'danger');
+        }
+
+        // ── Actualizar ─────────────────────────────────────────────
+        function abrirActualizar(id, estado, nombre) {
+            document.getElementById('actOrdenId').value=id;
+            document.getElementById('actProductoNombre').textContent=nombre;
+            document.getElementById('actEstado').value=estado;
+            document.getElementById('actDiagnostico').value='';
+            document.getElementById('actCostoRep').value='0';
+            document.getElementById('actCostoMO').value='0';
+            document.getElementById('actTotal').textContent='Q 0.00';
+            new bootstrap.Modal(document.getElementById('modalActualizar')).show();
+        }
+        function calcTotal() {
+            const r=parseFloat(document.getElementById('actCostoRep').value)||0;
+            const m=parseFloat(document.getElementById('actCostoMO').value)||0;
+            document.getElementById('actTotal').textContent='Q '+(r+m).toFixed(2);
+        }
+        async function guardarActualizacion() {
+            const dto = {
+                OrdenId: parseInt(document.getElementById('actOrdenId').value),
+                NuevoEstado: document.getElementById('actEstado').value,
+                Diagnostico: document.getElementById('actDiagnostico').value||null,
+                CostoRepuesto: parseFloat(document.getElementById('actCostoRep').value)||null,
+                CostoManoObra: parseFloat(document.getElementById('actCostoMO').value)||null
+            };
+            const r = await post('/Garantias/ActualizarEstado', dto);
+            if(r.ok){bootstrap.Modal.getInstance(document.getElementById('modalActualizar'))?.hide();showToast(r.msg,'success');setTimeout(()=>location.reload(),700);}
+            else showToast(r.msg,'danger');
+        }
+
+        async function marcarEntregado(id) {
+            showConfirm({ title:'¿Marcar como entregado?', msg:'Se registrará la entrega al cliente.',type:'warning',btnText:'Confirmar',
+                onConfirm: async () => {
+                    const r = await post('/Garantias/ActualizarEstado',{OrdenId:id,NuevoEstado:'ENTREGADO'});
+                    if(r.ok){showToast(r.msg,'success');setTimeout(()=>location.reload(),700);}
+                }
+            });
+        }
+
+        // ── Verificar garantía manual ──────────────────────────────
+        function abrirVerificar() {
+            document.getElementById('verClienteId').value='0';
+            document.getElementById('verProductoId').value='0';
+            document.getElementById('verSerie').value='';
+            document.getElementById('resultVerificacion').innerHTML='';
+            new bootstrap.Modal(document.getElementById('modalVerificar')).show();
+        }
+        async function verificarGarantia() {
+            const clienteId =document.getElementById('verClienteId').value;
+            const productoId=document.getElementById('verProductoId').value;
+            const serie     =document.getElementById('verSerie').value;
+            if(!clienteId||clienteId==='0'||!productoId||productoId==='0'){showToast('Selecciona cliente y producto.','warning');return;}
+            const r = await fetch(`/Garantias/VerificarGarantia?clienteId=${clienteId}&productoId=${productoId}&numeroSerie=${encodeURIComponent(serie)}`);
+            const data = await r.json();
+            document.getElementById('resultVerificacion').innerHTML = data.tieneGarantia
+                ? `<div class="${data.vigente?'garantia-vigente':'garantia-vencida'}">
+                    <div style="font-size:1rem;font-weight:700;margin-bottom:6px">${data.msg}</div>
+                    <table style="font-size:.8125rem;width:100%">
+                        <tr><td style="color:#9ca3af;padding:2px 0">Producto</td><td style="font-weight:600">${data.producto}</td></tr>
+                        <tr><td style="color:#9ca3af;padding:2px 0">Vencimiento</td><td style="font-weight:600">${data.vence}</td></tr>
+                        <tr><td style="color:#9ca3af;padding:2px 0">Plazo</td><td>${data.plazoMeses} meses</td></tr>
+                        ${data.vigente?`<tr><td style="color:#9ca3af;padding:2px 0">Días restantes</td><td style="font-weight:700;color:#16a34a">${data.diasRestantes} días</td></tr>`:''}
+                        ${data.condiciones?`<tr><td style="color:#9ca3af;padding:2px 0">Condiciones</td><td>${data.condiciones}</td></tr>`:''}
+                    </table>
+                   </div>`
+                : `<div style="background:#fef2f2;border-left:3px solid #dc2626;padding:12px 14px;border-radius:2px;color:#991b1b">${data.msg}</div>`;
+        }
+    </script>
+}

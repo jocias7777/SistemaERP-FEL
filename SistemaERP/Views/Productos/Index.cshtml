@@ -1,0 +1,2214 @@
+﻿@using SistemaERP.Models
+@{
+    ViewData["Title"] = "Productos";
+    ViewData["Breadcrumb"] = "Inventario";
+
+    var productos    = (List<SistemaERP.Models.Producto>)ViewBag.Productos;
+    var categorias   = (List<SistemaERP.Models.CategoriaProducto>)ViewBag.Categorias;
+    var unidades     = (List<SistemaERP.Models.UnidadMedida>)ViewBag.Unidades;
+    var marcas       = (List<SistemaERP.Models.MarcaProducto>)ViewBag.Marcas;
+    var listasPrecios= (List<SistemaERP.Models.ListaPrecio>)ViewBag.ListasPrecios;
+    var proveedores  = (List<SistemaERP.Models.Proveedor>)ViewBag.Proveedores;
+    int total        = ViewBag.Total;
+    int page         = ViewBag.Page;
+    int pageSize     = ViewBag.PageSize;
+    int totalPages   = ViewBag.TotalPages ?? 1;
+    int startItem    = total > 0 ? ((page - 1) * pageSize) + 1 : 0;
+    int endItem      = total > 0 ? Math.Min(page * pageSize, total) : 0;
+}
+
+<style>
+/* ── PRODUCTOS CSS (autocontenido) ── */
+.prod-toolbar {
+    display: flex; align-items: center; gap: 8px;
+    flex-wrap: wrap;
+}
+.prod-toolbar .input-app { width: auto; padding: 7px 11px; font-size: .8125rem; }
+.prod-filter-icon-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.prod-filter-icon-btn i {
+    font-size: 1rem;
+    line-height: 1;
+}
+.prod-filter-icon-btn.prod-filter-reset i {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+.prod-count {
+    font-size: .8125rem; color: var(--color-text-muted);
+    margin-left: auto; flex-shrink: 0;
+}
+.prod-table-card {
+    overflow: hidden;
+}
+.prod-table-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--color-border-light);
+    background: #fff;
+}
+.prod-toolbar-search {
+    position: relative;
+    flex: 0 1 240px;
+    min-width: 180px;
+}
+.prod-toolbar-search .input-app {
+    width: 100%;
+    padding-left: 32px;
+}
+.prod-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.prod-toolbar-primary {
+    margin-left: auto;
+}
+.prod-table-wrap { overflow-x: auto; }
+.prod-main-card { overflow: hidden; }
+.prod-main-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:18px 20px 8px; }
+.prod-table-outer { border-top:1px solid var(--color-border-light); }
+.prod-img {
+    width: 38px; height: 38px; border-radius: 2px;
+    background: var(--color-border-light);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 1.125rem; color: var(--color-text-muted);
+    overflow: hidden;
+}
+.prod-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.prod-name { font-size: .875rem; font-weight: 600; color: var(--color-text-primary); }
+.prod-code { font-size: .75rem; color: var(--color-text-muted); font-family: monospace; }
+.prod-meta-note { font-size: .75rem; color: var(--color-text-muted); }
+.stock-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: .75rem; font-weight: 600;
+    padding: 2px 8px; border-radius: 20px;
+}
+.stock-ok      { background: #f0fdf4; color: #16a34a; }
+.stock-low     { background: #fffbeb; color: #d97706; }
+.stock-out     { background: #fef2f2; color: #dc2626; }
+.metodo-badge {
+    font-size: .6875rem; font-weight: 700;
+    background: #eff6ff; color: #2563eb;
+    padding: 2px 7px; border-radius: 20px;
+    text-transform: uppercase; letter-spacing: .04em;
+}
+/* Tabs del modal */
+.modal-tabs {
+    display: flex; gap: 0;
+    border-bottom: 1px solid var(--color-border);
+    margin: 0 -20px 20px; padding: 0 20px;
+    overflow-x: auto;
+}
+.modal-tab {
+    padding: 10px 16px; font-size: .8125rem; font-weight: 500;
+    color: var(--color-text-secondary); border: none; background: none;
+    cursor: pointer; border-bottom: 2px solid transparent;
+    white-space: nowrap; transition: var(--transition);
+}
+.modal-tab.active {
+    color: #0e7490; border-bottom-color: #0e7490; font-weight: 600;
+}
+.modal-tab-panel { display: none; }
+.modal-tab-panel.active { display: block; }
+/* Sección de form */
+.form-section {
+    border: 1px solid var(--color-border-light);
+    border-radius: 2px; padding: 14px 16px; margin-bottom: 14px;
+}
+.form-section-title {
+    font-size: .75rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em;
+    color: var(--color-text-muted); margin-bottom: 12px;
+}
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.form-grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+@@media (max-width:600px) {
+    .form-grid-2,.form-grid-3,.form-grid-4 { grid-template-columns: 1fr; }
+    .prod-main-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .prod-table-header {
+        padding: 14px;
+    }
+    .prod-toolbar-actions {
+        width: auto;
+    }
+    .prod-toolbar-primary {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+/* Check toggle */
+.check-toggle {
+    display: flex; align-items: center; gap: 8px;
+    font-size: .8125rem; font-weight: 500; color: var(--color-text-primary);
+    cursor: pointer; user-select: none;
+}
+.check-toggle input[type=checkbox] { width: 15px; height: 15px; accent-color: #0e7490; cursor: pointer; }
+/* Tabla interna de modales */
+.inner-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+.tbl thead th {
+    background: transparent;
+    color: #111827;
+    font-weight: 700;
+}
+.inner-table th {
+    text-align: left; padding: 7px 10px;
+    font-size: .6875rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--color-text-muted);
+    background: var(--color-border-light); border-bottom: 1px solid var(--color-border);
+}
+.inner-table td {
+    padding: 8px 10px; border-bottom: 1px solid var(--color-border-light);
+    vertical-align: middle;
+}
+.inner-table tr:last-child td { border-bottom: none; }
+/* Inline add row */
+.add-row-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: .8125rem; font-weight: 500; color: #0e7490;
+    background: none; border: none; cursor: pointer; padding: 6px 0;
+    transition: opacity .15s;
+}
+.add-row-btn:hover { opacity: .75; }
+/* Paginación */
+.pagination-wrap {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-top: 1px solid var(--color-border);
+    font-size: .8125rem; color: var(--color-text-muted);
+}
+.page-btns { display: flex; gap: 4px; }
+.page-btn {
+    width: 30px; height: 30px; border: 1px solid var(--color-border);
+    border-radius: 2px; background: #fff; font-size: .8125rem;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--color-text-primary); text-decoration: none;
+    transition: var(--transition);
+}
+.page-btn:hover, .page-btn.active { background: #0e7490; color: #fff; border-color: #0e7490; }
+/* Trazabilidad */
+.traza-timeline {
+    position: relative; padding-left: 20px;
+}
+.traza-timeline::before {
+    content:''; position: absolute; left: 6px; top: 4px; bottom: 4px;
+    width: 2px; background: var(--color-border);
+}
+.traza-item {
+    position: relative; padding: 8px 0 8px 14px; font-size: .8125rem;
+}
+.traza-item::before {
+    content:''; position: absolute; left: -14px; top: 14px;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #0e7490; border: 2px solid #fff;
+    outline: 2px solid #0e7490;
+}
+/* Variantes */
+.variante-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--color-border-light);
+}
+.variante-row:last-child { border-bottom: none; }
+.image-upload-layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 18px;
+    align-items: start;
+}
+.image-preview-card {
+    border: 1px dashed var(--color-border);
+    border-radius: 2px;
+    min-height: 240px;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.image-preview-card img {
+    width: 100%;
+    height: 240px;
+    object-fit: cover;
+}
+.image-preview-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--color-text-muted);
+    font-size: .8125rem;
+    text-align: center;
+    padding: 20px;
+}
+.image-preview-empty i {
+    font-size: 2rem;
+}
+@@media (max-width:600px) {
+    .image-upload-layout {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<div class="card prod-main-card">
+    <div class="prod-main-header">
+    <div>
+        <h1 class="page-title">Gestión de Productos</h1>
+    </div>
+    <div class="page-actions">
+        <a class="btn-secondary-app" href="@Url.Action("Catalogos", "Productos")">
+            <i class="bi bi-sliders"></i> Catálogos
+        </a>
+        <button class="btn-secondary-app" onclick="exportarExcel()">
+            <i class="bi bi-file-earmark-excel"></i> Exportar
+        </button>
+    </div>
+    </div>
+
+<div class="prod-table-card prod-table-outer">
+    <div class="prod-table-header">
+        <form method="get" id="frmFiltros">
+            <div class="prod-toolbar">
+                <div class="prod-toolbar-search">
+                    <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                    <input class="input-app" name="q"
+                           value="@ViewBag.Q" placeholder="Buscar por nombre, código, código de barra..." />
+                </div>
+                <select class="input-app" name="categoriaId" onchange="this.form.submit()">
+                    <option value="">Todas las categorías</option>
+                    @foreach (var c in categorias)
+                    {
+                        <option value="@c.Id" selected="@(ViewBag.CategoriaId?.ToString() == c.Id.ToString())">@c.Nombre</option>
+                    }
+                </select>
+                <select class="input-app" name="stockFiltro" onchange="this.form.submit()">
+                    <option value="">Stock: Todos</option>
+                    <option value="bajo" selected="@(ViewBag.StockFiltro == "bajo")">Stock bajo mínimo</option>
+                    <option value="sinStock" selected="@(ViewBag.StockFiltro == "sinStock")">Sin stock</option>
+                </select>
+                <select class="input-app" name="estado" onchange="this.form.submit()">
+                    <option value="">Estado: Todos</option>
+                    <option value="activo" selected="@(ViewBag.Estado == "activo")">Activo</option>
+                    <option value="inactivo" selected="@(ViewBag.Estado == "inactivo")">Inactivo</option>
+                </select>
+                <div class="prod-toolbar-actions">
+                    <button type="submit" class="btn-primary-app prod-filter-icon-btn" title="Filtrar" aria-label="Filtrar">
+                        <i class="bi bi-funnel-fill"></i>
+                    </button>
+                    <a href="/Productos" class="btn-secondary-app prod-filter-icon-btn prod-filter-reset" title="Limpiar" aria-label="Limpiar">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </a>
+                </div>
+                <div class="prod-toolbar-primary">
+                    <button type="button" class="btn-primary-app" onclick="abrirCrear()">
+                        <i class="bi bi-plus-lg"></i> Nuevo Producto
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+    <div class="prod-table-wrap">
+        @if (!productos.Any())
+        {
+            <div class="empty-state">
+                <i class="bi bi-box-seam"></i>
+                <p>No se encontraron productos con los filtros aplicados.</p>
+                <button class="btn-primary-app" onclick="abrirCrear()" style="margin-top:12px">
+                    <i class="bi bi-plus-lg"></i> Crear primer producto
+                </button>
+            </div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th style="width:40px"></th>
+                        <th>Producto</th>
+                        <th>Marca</th>
+                        <th>Categoría</th>
+                        <th>Unidad</th>
+                        <th style="text-align:right">Precio Ref.</th>
+                        <th>Control Stock</th>
+                        <th>Valuación</th>
+                        <th style="text-align:center">Stock Total</th>
+                        <th>IVA</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center;width:160px">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in productos)
+                    {
+                        var stockTotal = p.Stocks.Sum(s => s.Cantidad);
+                        var stockClass = stockTotal <= 0 ? "stock-out" : stockTotal <= p.StockMinimo ? "stock-low" : "stock-ok";
+                        var precioRef = p.Precios
+                            .Where(pr => pr.Activo)
+                            .OrderBy(pr => pr.ListaPrecioId)
+                            .FirstOrDefault();
+                        <tr id="row-@p.Id">
+                            <td>
+                                <div class="prod-img" id="prod-img-@p.Id">
+                                    @if (!string.IsNullOrWhiteSpace(p.Imagen))
+                                    {
+                                        <img src="@p.Imagen" alt="@p.Nombre" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-box-seam"></i>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <div class="prod-name">@p.Nombre</div>
+                                <div class="prod-code">@p.Codigo
+                                    @if (p.TieneLote)    { <span class="metodo-badge" style="background:#f0fdf4;color:#16a34a">LOTE</span> }
+                                    @if (p.TieneSerie)   { <span class="metodo-badge" style="background:#f5f3ff;color:#7c3aed">SERIE</span> }
+                                    @if (p.TieneVariantes){ <span class="metodo-badge">VAR</span> }
+                                    @if (p.EsServicio)   { <span class="metodo-badge" style="background:#ecfeff;color:#0891b2">SVC</span> }
+                                </div>
+                            </td>
+                            <td>
+                                <div style="font-size:.8125rem;font-weight:500">@(p.Marca?.Nombre ?? "Sin marca")</div>
+                                <div class="prod-meta-note">@(p.PaisOrigen ?? "Origen no definido")</div>
+                            </td>
+                            <td style="font-size:.8125rem">@p.Categoria?.Nombre</td>
+                            <td style="font-size:.8125rem">@p.UnidadMedida?.Abreviatura</td>
+                            <td style="text-align:right">
+                                <div style="font-size:.875rem;font-weight:700;color:#0e7490">
+                                    @(precioRef != null ? $"Q {precioRef.Precio:N2}" : "—")
+                                </div>
+                                <div class="prod-meta-note">
+                                    @(precioRef?.Moneda ?? "Sin precio")
+                                </div>
+                            </td>
+                            <td>
+                                <div style="font-size:.8125rem;font-weight:600">Min: @p.StockMinimo.ToString("N2")</div>
+                                <div class="prod-meta-note">Reorden: @p.PuntoReorden.ToString("N2")</div>
+                            </td>
+                            <td><span class="metodo-badge">@p.MetodoValuacion</span></td>
+                            <td style="text-align:center">
+                                <span class="stock-chip @stockClass">
+                                    @stockTotal.ToString("N0")
+                                    @if (stockTotal <= p.StockMinimo && p.StockMinimo > 0)
+                                    {
+                                        <i class="bi bi-exclamation-triangle-fill"></i>
+                                    }
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge-solid @(p.TipoIVA == "AFECTO" ? "badge-solid-info" : p.TipoIVA == "EXENTO" ? "badge-solid-success" : "badge-solid-neutral")">
+                                    @p.TipoIVA
+                                </span>
+                            </td>
+                            <td style="text-align:center">
+                                @if (p.Activo)
+                                { <span class="badge-status badge-success">Activo</span> }
+                                else
+                                { <span class="badge-status badge-neutral">Inactivo</span> }
+                            </td>
+                            <td style="text-align:center">
+                                <div style="display:flex;gap:4px;justify-content:center">
+                                    <button class="btn-icon-app" title="Ver / Editar" onclick="abrirEditar(@p.Id)">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn-icon-app" title="Precios" onclick="abrirPrecios(@p.Id, '@p.Nombre.Replace("'","\\'")')">
+                                        <i class="bi bi-tag"></i>
+                                    </button>
+                                    <button class="btn-icon-app" title="Trazabilidad" onclick="abrirTrazabilidad(@p.Id, '@p.Nombre.Replace("'","\\'")')">
+                                        <i class="bi bi-diagram-3"></i>
+                                    </button>
+                                    <button class="btn-icon-app" title="@(p.Activo ? "Desactivar" : "Activar")"
+                                            onclick="toggleActivo(@p.Id, @p.Activo.ToString().ToLower())">
+                                        <i class="bi bi-@(p.Activo ? "toggle-on text-success" : "toggle-off")"></i>
+                                    </button>
+                                    <button class="btn-icon-app" title="Eliminar"
+                                            onclick="eliminarProducto(@p.Id, '@p.Nombre.Replace("'","\\'")')">
+                                        <i class="bi bi-trash" style="color:#dc2626"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <!-- PAGINACIÓN -->
+            <div class="pagination-wrap">
+                <span>Mostrando @startItem-@endItem de @total</span>
+                <div class="page-btns">
+                    @if (page > 1)
+                    {
+                        <a class="page-btn" href="@Url.Action("Index", new { page = page - 1, q = ViewBag.Q, categoriaId = ViewBag.CategoriaId, estado = ViewBag.Estado, stockFiltro = ViewBag.StockFiltro })">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    }
+                    @for (int i = Math.Max(1,page-2); i <= Math.Min(totalPages,page+2); i++)
+                    {
+                        <a class="page-btn @(i==page?"active":"")"
+                           href="@Url.Action("Index", new { page = i, q = ViewBag.Q, categoriaId = ViewBag.CategoriaId, estado = ViewBag.Estado, stockFiltro = ViewBag.StockFiltro })">@i</a>
+                    }
+                    @if (page < totalPages)
+                    {
+                        <a class="page-btn" href="@Url.Action("Index", new { page = page + 1, q = ViewBag.Q, categoriaId = ViewBag.CategoriaId, estado = ViewBag.Estado, stockFiltro = ViewBag.StockFiltro })">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL CREAR PRODUCTO
+══════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalCrear" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2" style="color:#0e7490"></i>Nuevo Producto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+
+                <!-- TABS -->
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabC-general')">General</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-imagen')">Imagen</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-logistica')">Logística</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-precios')">Precios</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-codigos')">Códigos de Barra</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabC-avanzado')">Avanzado</button>
+                </div>
+
+                <!-- TAB GENERAL -->
+                <div class="modal-tab-panel active" id="tabC-general">
+                    <div class="form-section">
+                        <div class="form-section-title">Identificación</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Código *</label>
+                                <input class="input-app" id="cCodigo" placeholder="EJ: PROD-001" />
+                            </div>
+                            <div>
+                                <label class="lbl">Nombre del producto *</label>
+                                <input class="input-app" id="cNombre" placeholder="Nombre completo" />
+                            </div>
+                            <div>
+                                <label class="lbl">Código arancelario SAT</label>
+                                <input class="input-app" id="cArancelario" placeholder="Ej: 8471.30.00" />
+                            </div>
+                        </div>
+                        <div style="margin-top:10px">
+                            <label class="lbl">Descripción / Contenido / Ingredientes</label>
+                            <textarea class="input-app" id="cDescripcion" rows="2" placeholder="Descripción detallada, ingredientes, especificaciones..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="form-section-title">Clasificación</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Categoría *</label>
+                                <select class="input-app" id="cCategoria">
+                                    <option value="">Seleccionar...</option>
+                                    @foreach (var c in categorias)
+                                    { <option value="@c.Id">@c.Nombre</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Marca</label>
+                                <select class="input-app" id="cMarca">
+                                    <option value="0">Sin marca</option>
+                                    @foreach (var m in marcas)
+                                    { <option value="@m.Id">@m.Nombre</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Unidad de medida *</label>
+                                <select class="input-app" id="cUnidad">
+                                    <option value="">Seleccionar...</option>
+                                    @foreach (var u in unidades)
+                                    { <option value="@u.Id">@u.Nombre (@u.Abreviatura)</option> }
+                                </select>
+                            </div>
+                        </div>
+                        <div style="margin-top:10px">
+                            <a href="@Url.Action("Catalogos", "Productos")" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:#0e7490;text-decoration:none;font-weight:600">
+                                <i class="bi bi-box-arrow-up-right"></i> Administrar categorías, marcas y unidades
+                            </a>
+                        </div>
+                        <div class="form-grid-3" style="margin-top:10px">
+                            <div>
+                                <label class="lbl">IVA</label>
+                                <select class="input-app" id="cTipoIVA">
+                                    <option value="AFECTO">Afecto (12%)</option>
+                                    <option value="EXENTO">Exento</option>
+                                    <option value="NO_AFECTO">No afecto</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">País de origen</label>
+                                <input class="input-app" id="cPaisOrigen" placeholder="Guatemala, China, USA..." />
+                            </div>
+                            <div>
+                                <label class="lbl">Código en proveedor</label>
+                                <input class="input-app" id="cCodProveedor" placeholder="Ref. del proveedor" />
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px">
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cEsServicio"> Es servicio (no maneja stock)
+                            </label>
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cTieneLote"> Maneja lotes
+                            </label>
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cTieneVencimiento"> Tiene vencimiento
+                            </label>
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cTieneSerie"> Maneja números de serie
+                            </label>
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cTieneVariantes"> Tiene variantes
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="form-section-title">Proveedor principal</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Proveedor</label>
+                                <select class="input-app" id="cProveedorId">
+                                    <option value="0">Sin proveedor</option>
+                                    @foreach (var pv in proveedores)
+                                    { <option value="@pv.Id">@pv.NombreComercial</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Precio última compra (Q)</label>
+                                <input class="input-app" id="cPrecioCompra" type="number" step="0.01" value="0" />
+                            </div>
+                            <div>
+                                <label class="lbl">Tiempo reposición (días)</label>
+                                <input class="input-app" id="cTiempoReposicion" type="number" value="7" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB IMAGEN -->
+                <div class="modal-tab-panel" id="tabC-imagen">
+                    <div class="form-section">
+                        <div class="form-section-title">Imagen del producto</div>
+                        <div class="image-upload-layout">
+                            <div class="image-preview-card" id="cImagenPreview">
+                                <div class="image-preview-empty">
+                                    <i class="bi bi-image"></i>
+                                    <span>Selecciona una imagen para este nuevo producto.</span>
+                               </div>
+                            </div>
+                            <div>
+                                <p style="font-size:.8125rem;color:var(--color-text-muted);margin-bottom:12px">
+                                    La imagen se guardará automáticamente justo después de crear el producto.
+                                </p>
+                                <label class="lbl">Archivo</label>
+                                <input class="input-app" id="cImagenFile" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/*" />
+                                <div style="font-size:.75rem;color:var(--color-text-muted);margin-top:8px">
+                                    Formatos permitidos: JPG, PNG, WEBP o GIF. Tamaño máximo: 5 MB.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB LOGÍSTICA -->
+                <div class="modal-tab-panel" id="tabC-logistica">
+                    <div class="form-section">
+                        <div class="form-section-title">Dimensiones y Peso</div>
+                        <div class="form-grid-4">
+                            <div>
+                                <label class="lbl">Peso (kg)</label>
+                                <input class="input-app" id="cPeso" type="number" step="0.001" value="0" />
+                            </div>
+                            <div>
+                                <label class="lbl">Largo (cm)</label>
+                                <input class="input-app" id="cLargo" type="number" step="0.01" value="0" />
+                            </div>
+                            <div>
+                                <label class="lbl">Ancho (cm)</label>
+                                <input class="input-app" id="cAncho" type="number" step="0.01" value="0" />
+                            </div>
+                            <div>
+                                <label class="lbl">Alto (cm)</label>
+                                <input class="input-app" id="cAlto" type="number" step="0.01" value="0" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="form-section-title">Control de stock</div>
+                        <div class="form-grid-4">
+                            <div>
+                                <label class="lbl">Stock mínimo</label>
+                                <input class="input-app" id="cStockMin" type="number" step="0.01" value="0" />
+                            </div>
+                            <div>
+                                <label class="lbl">Stock máximo</label>
+                                <input class="input-app" id="cStockMax" type="number" step="0.01" value="0" />
+                            </div>
+                            <div>
+                                <label class="lbl">Stock de seguridad</label>
+                                <input class="input-app" id="cStockSeg" type="number" step="0.01" value="0" />
+                            </div>
+                            <div>
+                                <label class="lbl">Punto de reorden</label>
+                                <input class="input-app" id="cPuntoReorden" type="number" step="0.01" value="0" />
+                            </div>
+                        </div>
+                        <div class="form-grid-2" style="margin-top:10px">
+                            <div>
+                                <label class="lbl">Método de valuación</label>
+                                <select class="input-app" id="cMetodoValuacion">
+                                    <option value="PROMEDIO">Costo Promedio</option>
+                                    <option value="FIFO">FIFO (Primero en entrar)</option>
+                                    <option value="LIFO">LIFO (Último en entrar)</option>
+                                    <option value="FEFO">FEFO (Primero en vencer)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Temperatura de almacenamiento</label>
+                                <input class="input-app" id="cTemperatura" placeholder="Ej: 2-8°C, ambiente, congelado" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="form-section-title">Manejo especial</div>
+                        <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:10px">
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cRequiereManejo" onchange="toggleManejoEspecial()">
+                                Requiere manejo especial
+                            </label>
+                            <label class="check-toggle">
+                                <input type="checkbox" id="cRequiereDoc" onchange="toggleDocRequerido()">
+                                Requiere documento para venta
+                            </label>
+                        </div>
+                        <div id="bloqManejoEspecial" style="display:none">
+                            <label class="lbl">Tipo de manejo especial</label>
+                            <select class="input-app" id="cTipoManejo" style="max-width:280px">
+                                <option value="">Seleccionar...</option>
+                                <option value="INFLAMABLE">Inflamable</option>
+                                <option value="FRAGIL">Frágil</option>
+                                <option value="PELIGROSO">Peligroso</option>
+                                <option value="REFRIGERADO">Refrigerado</option>
+                                <option value="CONTROLADO">Controlado</option>
+                            </select>
+                        </div>
+                        <div id="bloqDocRequerido" style="display:none;margin-top:8px">
+                            <label class="lbl">Documento requerido</label>
+                            <input class="input-app" id="cDocRequerido" placeholder="Ej: Receta médica, Licencia de importación..." style="max-width:400px" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB PRECIOS -->
+                <div class="modal-tab-panel" id="tabC-precios">
+                    <div class="alert-app info" style="margin-bottom:16px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>Define el precio inicial para cada lista de precios. Podrás agregar precios por volumen, vigencias y moneda extranjera desde el detalle del producto.</div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Precios por lista</div>
+                        <table class="inner-table" id="tblPreciosCrear">
+                            <thead>
+                                <tr>
+                                    <th>Lista de precio</th>
+                                    <th>Precio (GTQ)</th>
+                                    <th>Precio mínimo (piso)</th>
+                                    <th>Moneda</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var l in listasPrecios)
+                                {
+                                    <tr>
+                                        <td style="font-weight:500">@l.Nombre</td>
+                                        <td><input class="input-app precio-lista" style="width:110px" type="number" step="0.01" data-lista="@l.Id" placeholder="0.00" /></td>
+                                        <td><input class="input-app precio-min" style="width:110px" type="number" step="0.01" data-lista="@l.Id" placeholder="0.00" /></td>
+                                        <td>
+                                            <select class="input-app precio-moneda" data-lista="@l.Id" style="width:90px">
+                                                <option value="GTQ">GTQ</option>
+                                                <option value="USD">USD</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB CÓDIGOS DE BARRA -->
+                <div class="modal-tab-panel" id="tabC-codigos">
+                    <div class="alert-app info" style="margin-bottom:12px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>Puedes agregar múltiples códigos de barra para el mismo producto (presentaciones, países, etc.).</div>
+                    </div>
+                    <table class="inner-table" id="tblCodigosCrear">
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Tipo</th>
+                                <th style="text-align:center">Principal</th>
+                                <th style="width:40px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bodyCodigos">
+                            <tr id="rowCodigo-0">
+                                <td><input class="input-app cod-valor" placeholder="Escanear o escribir código" /></td>
+                                <td>
+                                    <select class="input-app cod-tipo">
+                                        <option value="EAN13">EAN-13</option>
+                                        <option value="UPC">UPC</option>
+                                        <option value="QR">QR</option>
+                                        <option value="INTERNO">Interno</option>
+                                    </select>
+                                </td>
+                                <td style="text-align:center">
+                                    <input type="radio" name="codPrincipal" value="0" checked />
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <button type="button" class="add-row-btn" onclick="agregarFilaCodigo()">
+                        <i class="bi bi-plus-circle"></i> Agregar código
+                    </button>
+                </div>
+
+                <!-- TAB AVANZADO -->
+                <div class="modal-tab-panel" id="tabC-avanzado">
+                    <div class="alert-app warning">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div>Las relaciones con productos sustitutos, complementarios y variantes podrás configurarlas después de crear el producto desde el modal de edición.</div>
+                    </div>
+                </div>
+
+            </div><!-- /modal-body -->
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarProducto()">
+                    <i class="bi bi-floppy"></i> Crear Producto
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL EDITAR PRODUCTO (completo con tabs avanzados)
+══════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalEditar" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2" style="color:#0e7490"></i>Editar Producto — <span id="eNombreHeader"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="editarBody">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="eId" />
+
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabE-general')">General</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-imagen')">Imagen</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-logistica')">Logística</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-proveedores')">Proveedores</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-variantes')">Variantes</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-relaciones')">Sustitutos/Compl.</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-stock')">Stock</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabE-codigos')">Códigos</button>
+                </div>
+
+                <!-- TAB GENERAL -->
+                <div class="modal-tab-panel active" id="tabE-general">
+                    <div class="form-section">
+                        <div class="form-section-title">Identificación</div>
+                        <div class="form-grid-3">
+                            <div><label class="lbl">Código *</label><input class="input-app" id="eCodigo" /></div>
+                            <div><label class="lbl">Nombre *</label><input class="input-app" id="eNombre" /></div>
+                            <div><label class="lbl">Código arancelario SAT</label><input class="input-app" id="eArancelario" /></div>
+                        </div>
+                        <div style="margin-top:10px">
+                            <label class="lbl">Descripción / Contenido</label>
+                            <textarea class="input-app" id="eDescripcion" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Clasificación</div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="lbl">Categoría *</label>
+                                <select class="input-app" id="eCategoria">
+                                    @foreach (var c in categorias)
+                                    { <option value="@c.Id">@c.Nombre</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Marca</label>
+                                <select class="input-app" id="eMarca">
+                                    <option value="0">Sin marca</option>
+                                    @foreach (var m in marcas)
+                                    { <option value="@m.Id">@m.Nombre</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Unidad de medida *</label>
+                                <select class="input-app" id="eUnidad">
+                                    @foreach (var u in unidades)
+                                    { <option value="@u.Id">@u.Nombre (@u.Abreviatura)</option> }
+                                </select>
+                            </div>
+                        </div>
+                        <div style="margin-top:10px">
+                            <a href="@Url.Action("Catalogos", "Productos")" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:#0e7490;text-decoration:none;font-weight:600">
+                                <i class="bi bi-box-arrow-up-right"></i> Administrar categorías, marcas y unidades
+                            </a>
+                        </div>
+                        <div class="form-grid-3" style="margin-top:10px">
+                            <div>
+                                <label class="lbl">IVA</label>
+                                <select class="input-app" id="eTipoIVA">
+                                    <option value="AFECTO">Afecto (12%)</option>
+                                    <option value="EXENTO">Exento</option>
+                                    <option value="NO_AFECTO">No afecto</option>
+                                </select>
+                            </div>
+                            <div><label class="lbl">País de origen</label><input class="input-app" id="ePaisOrigen" /></div>
+                            <div><label class="lbl">Código en proveedor</label><input class="input-app" id="eCodProveedor" /></div>
+                        </div>
+                        <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px">
+                            <label class="check-toggle"><input type="checkbox" id="eEsServicio"> Servicio</label>
+                            <label class="check-toggle"><input type="checkbox" id="eTieneLote"> Lotes</label>
+                            <label class="check-toggle"><input type="checkbox" id="eTieneVencimiento"> Vencimiento</label>
+                            <label class="check-toggle"><input type="checkbox" id="eTieneSerie"> Series</label>
+                            <label class="check-toggle"><input type="checkbox" id="eTieneVariantes"> Variantes</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB IMAGEN -->
+                <div class="modal-tab-panel" id="tabE-imagen">
+                    <div class="form-section">
+                        <div class="form-section-title">Imagen del producto</div>
+                        <div class="image-upload-layout">
+                            <div class="image-preview-card" id="eImagenPreview"></div>
+                            <div>
+                                <p style="font-size:.8125rem;color:var(--color-text-muted);margin-bottom:12px">
+                                    Sube una foto para identificar más rápido el producto en inventario y en caja.
+                                </p>
+                                <label class="lbl">Archivo</label>
+                                <input class="input-app" id="eImagenFile" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/*" />
+                                <div style="font-size:.75rem;color:var(--color-text-muted);margin-top:8px">
+                                    Formatos permitidos: JPG, PNG, WEBP o GIF. Tamaño máximo: 5 MB.
+                                </div>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+                                    <button type="button" class="btn-primary-app" onclick="subirImagenProducto()">
+                                        <i class="bi bi-upload"></i> Subir imagen
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB LOGÍSTICA -->
+                <div class="modal-tab-panel" id="tabE-logistica">
+                    <div class="form-section">
+                        <div class="form-section-title">Dimensiones y Peso</div>
+                        <div class="form-grid-4">
+                            <div><label class="lbl">Peso (kg)</label><input class="input-app" id="ePeso" type="number" step="0.001" /></div>
+                            <div><label class="lbl">Largo (cm)</label><input class="input-app" id="eLargo" type="number" step="0.01" /></div>
+                            <div><label class="lbl">Ancho (cm)</label><input class="input-app" id="eAncho" type="number" step="0.01" /></div>
+                            <div><label class="lbl">Alto (cm)</label><input class="input-app" id="eAlto" type="number" step="0.01" /></div>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Control de stock</div>
+                        <div class="form-grid-4">
+                            <div><label class="lbl">Stock mínimo</label><input class="input-app" id="eStockMin" type="number" step="0.01" /></div>
+                            <div><label class="lbl">Stock máximo</label><input class="input-app" id="eStockMax" type="number" step="0.01" /></div>
+                            <div><label class="lbl">Stock de seguridad</label><input class="input-app" id="eStockSeg" type="number" step="0.01" /></div>
+                            <div>
+                                <label class="lbl">Punto de reorden</label>
+                                <div style="display:flex;gap:6px">
+                                    <input class="input-app" id="ePuntoReorden" type="number" step="0.01" />
+                                    <button type="button" class="btn-secondary-app" style="padding:7px 10px;white-space:nowrap;flex-shrink:0" onclick="calcularPuntoReorden()" title="Calcular automáticamente">
+                                        <i class="bi bi-calculator"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-grid-2" style="margin-top:10px">
+                            <div>
+                                <label class="lbl">Método de valuación</label>
+                                <select class="input-app" id="eMetodoValuacion">
+                                    <option value="PROMEDIO">Costo Promedio</option>
+                                    <option value="FIFO">FIFO</option>
+                                    <option value="LIFO">LIFO</option>
+                                    <option value="FEFO">FEFO (obligatorio con vencimiento)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="lbl">Temperatura almacenamiento</label>
+                                <input class="input-app" id="eTemperatura" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-section-title">Manejo especial</div>
+                        <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:10px">
+                            <label class="check-toggle"><input type="checkbox" id="eRequiereManejo" onchange="toggleEditManejo()"> Requiere manejo especial</label>
+                            <label class="check-toggle"><input type="checkbox" id="eRequiereDoc" onchange="toggleEditDoc()"> Requiere documento para venta</label>
+                        </div>
+                        <div id="eBloqManejo" style="display:none">
+                            <label class="lbl">Tipo</label>
+                            <select class="input-app" id="eTipoManejo" style="max-width:280px">
+                                <option value="">Seleccionar...</option>
+                                <option value="INFLAMABLE">Inflamable</option>
+                                <option value="FRAGIL">Frágil</option>
+                                <option value="PELIGROSO">Peligroso</option>
+                                <option value="REFRIGERADO">Refrigerado</option>
+                                <option value="CONTROLADO">Controlado</option>
+                            </select>
+                        </div>
+                        <div id="eBloqDoc" style="display:none;margin-top:8px">
+                            <label class="lbl">Documento requerido</label>
+                            <input class="input-app" id="eDocRequerido" style="max-width:400px" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB PROVEEDORES -->
+                <div class="modal-tab-panel" id="tabE-proveedores">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                        <span style="font-size:.875rem;font-weight:600">Proveedores asociados</span>
+                        <button class="btn-primary-app" onclick="abrirAgregarProveedor()" style="padding:6px 12px;font-size:.8125rem">
+                            <i class="bi bi-plus"></i> Agregar proveedor
+                        </button>
+                    </div>
+                    <table class="inner-table">
+                        <thead>
+                            <tr>
+                                <th>Proveedor</th>
+                                <th>Prioridad</th>
+                                <th>Código en proveedor</th>
+                                <th style="text-align:right">Último precio</th>
+                                <th style="text-align:center">Días entrega</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyProveedoresEditar"></tbody>
+                    </table>
+                </div>
+
+                <!-- TAB VARIANTES -->
+                <div class="modal-tab-panel" id="tabE-variantes">
+                    <div class="alert-app info" style="margin-bottom:12px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>Cada variante es un producto independiente con su propio stock, precio y código. El producto padre es solo un agrupador visual.</div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                        <span style="font-size:.875rem;font-weight:600">Variantes registradas</span>
+                        <button class="btn-primary-app" onclick="abrirCrearVariante()" style="padding:6px 12px;font-size:.8125rem">
+                            <i class="bi bi-plus"></i> Nueva variante
+                        </button>
+                    </div>
+                    <div id="listaVariantes"></div>
+                </div>
+
+                <!-- TAB SUSTITUTOS / COMPLEMENTARIOS -->
+                <div class="modal-tab-panel" id="tabE-relaciones">
+                    <div class="form-grid-2" style="gap:20px">
+                        <div class="form-section">
+                            <div class="form-section-title">Productos sustitutos</div>
+                            <p style="font-size:.8125rem;color:var(--color-text-muted);margin-bottom:10px">
+                                Cuando se agota, el sistema sugiere estos productos al vendedor.
+                            </p>
+                            <div style="display:flex;gap:8px;margin-bottom:10px">
+                                <input class="input-app" id="busqSustituto" placeholder="Buscar producto..." oninput="buscarProductoRel(this,'resSustitutos')" />
+                            </div>
+                            <div id="resSustitutos" style="display:none;border:1px solid var(--color-border);border-radius:2px;max-height:150px;overflow-y:auto;margin-bottom:10px"></div>
+                            <div id="listaSustitutos"></div>
+                        </div>
+                        <div class="form-section">
+                            <div class="form-section-title">Productos complementarios</div>
+                            <p style="font-size:.8125rem;color:var(--color-text-muted);margin-bottom:10px">
+                                Se sugieren para ventas cruzadas cuando el cliente compra este producto.
+                            </p>
+                            <div style="display:flex;gap:8px;margin-bottom:10px">
+                                <input class="input-app" id="busqComplementario" placeholder="Buscar producto..." oninput="buscarProductoRel(this,'resComplementarios')" />
+                            </div>
+                            <div id="resComplementarios" style="display:none;border:1px solid var(--color-border);border-radius:2px;max-height:150px;overflow-y:auto;margin-bottom:10px"></div>
+                            <div id="listaComplementarios"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB STOCK -->
+                <div class="modal-tab-panel" id="tabE-stock">
+                    <div id="stockResumen"></div>
+                </div>
+
+                <!-- TAB CÓDIGOS -->
+                <div class="modal-tab-panel" id="tabE-codigos">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                        <span style="font-size:.875rem;font-weight:600">Códigos de barra registrados</span>
+                        <button class="btn-primary-app" onclick="abrirAgregarCodigo()" style="padding:6px 12px;font-size:.8125rem">
+                            <i class="bi bi-plus"></i> Agregar código
+                        </button>
+                    </div>
+                    <table class="inner-table">
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Tipo</th>
+                                <th style="text-align:center">Principal</th>
+                                <th style="width:50px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyCodigosEditar"></tbody>
+                    </table>
+                </div>
+
+            </div><!-- /modal-body -->
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarEdicion()">
+                    <i class="bi bi-floppy"></i> Guardar cambios
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL PRECIOS Y VOLUMEN
+══════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalPrecios" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-tag me-2" style="color:#0e7490"></i>Precios — <span id="pNombreHeader"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="pProductoId" />
+                <div class="modal-tabs">
+                    <button class="modal-tab active" onclick="switchTab(event,'tabP-listas')">Por Lista</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabP-volumen')">Por Volumen</button>
+                    <button class="modal-tab" onclick="switchTab(event,'tabP-historial')">Historial</button>
+                </div>
+
+                <!-- Por lista -->
+                <div class="modal-tab-panel active" id="tabP-listas">
+                    <div id="preciosListas"></div>
+                </div>
+
+                <!-- Por volumen -->
+                <div class="modal-tab-panel" id="tabP-volumen">
+                    <div class="alert-app info" style="margin-bottom:12px">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>Define rangos de cantidad con su precio correspondiente. El sistema aplica automáticamente el precio según la cantidad en la venta.</div>
+                    </div>
+                    <div style="margin-bottom:10px">
+                        <label class="lbl">Lista de precio</label>
+                        <select class="input-app" id="volListaId" style="max-width:220px">
+                            @foreach (var l in listasPrecios)
+                            { <option value="@l.Id">@l.Nombre</option> }
+                        </select>
+                    </div>
+                    <table class="inner-table" id="tblVolumen">
+                        <thead>
+                            <tr>
+                                <th>Cantidad desde</th>
+                                <th>Cantidad hasta</th>
+                                <th>Precio</th>
+                                <th style="width:40px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bodyVolumen"></tbody>
+                    </table>
+                    <button class="add-row-btn" onclick="agregarFilaVolumen()">
+                        <i class="bi bi-plus-circle"></i> Agregar rango
+                    </button>
+                    <div style="margin-top:14px">
+                        <button class="btn-primary-app" onclick="guardarVolumen()">
+                            <i class="bi bi-floppy"></i> Guardar precios por volumen
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Historial -->
+                <div class="modal-tab-panel" id="tabP-historial">
+                    <div style="margin-bottom:10px">
+                        <label class="lbl">Filtrar por lista</label>
+                        <select class="input-app" id="histListaId" onchange="cargarHistorialPrecios()" style="max-width:220px">
+                            <option value="">Todas</option>
+                            @foreach (var l in listasPrecios)
+                            { <option value="@l.Id">@l.Nombre</option> }
+                        </select>
+                    </div>
+                    <table class="inner-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Lista</th>
+                                <th style="text-align:right">Anterior</th>
+                                <th style="text-align:right">Nuevo</th>
+                                <th>Motivo</th>
+                                <th>Usuario</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyHistorialPrecios"></tbody>
+                    </table>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CAMBIAR PRECIO INDIVIDUAL -->
+<div class="modal fade" id="modalCambioPrecio" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Actualizar precio — <span id="cpListaNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="cpProductoId" />
+                <input type="hidden" id="cpListaId" />
+                <div class="form-grid-2">
+                    <div>
+                        <label class="lbl">Nuevo precio *</label>
+                        <div class="input-group-app">
+                            <span class="input-prefix">Q</span>
+                            <input class="input-app" id="cpNuevoPrecio" type="number" step="0.01" placeholder="0.00" />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="lbl">Precio mínimo (piso)</label>
+                        <div class="input-group-app">
+                            <span class="input-prefix">Q</span>
+                            <input class="input-app" id="cpPrecioMinimo" type="number" step="0.01" placeholder="0.00" />
+                        </div>
+                    </div>
+                </div>
+                <div class="form-grid-2" style="margin-top:10px">
+                    <div>
+                        <label class="lbl">Moneda</label>
+                        <select class="input-app" id="cpMoneda">
+                            <option value="GTQ">GTQ — Quetzal</option>
+                            <option value="USD">USD — Dólar</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Vigencia hasta (opcional)</label>
+                        <input class="input-app" type="date" id="cpVigenciaHasta" />
+                    </div>
+                </div>
+                <div style="margin-top:10px">
+                    <label class="lbl">Motivo del cambio *</label>
+                    <input class="input-app" id="cpMotivo" placeholder="Ej: Ajuste por inflación, promoción temporal..." />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="confirmarCambioPrecio()">
+                    <i class="bi bi-floppy"></i> Actualizar precio
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TRAZABILIDAD -->
+<div class="modal fade" id="modalTrazabilidad" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-diagram-3 me-2" style="color:#0e7490"></i>Trazabilidad — <span id="trNombreHeader"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="trProductoId" />
+                <div class="form-grid-2" style="margin-bottom:14px">
+                    <div>
+                        <label class="lbl">Filtrar por lote (opcional)</label>
+                        <input class="input-app" id="trLote" placeholder="Número de lote..." />
+                    </div>
+                    <div style="display:flex;align-items:flex-end">
+                        <button class="btn-primary-app" onclick="cargarTrazabilidad()">
+                            <i class="bi bi-search"></i> Buscar trazabilidad
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-grid-2" style="gap:20px">
+                    <!-- Hacia atrás -->
+                    <div class="form-section">
+                        <div class="form-section-title" style="color:#0891b2">
+                            <i class="bi bi-arrow-left-circle"></i> Trazabilidad hacia atrás
+                        </div>
+                        <p style="font-size:.75rem;color:var(--color-text-muted);margin-bottom:10px">
+                            ¿De dónde viene este producto? Compras → Proveedor
+                        </p>
+                        <div class="traza-timeline" id="trazaAtras">
+                            <div class="empty-state" style="padding:20px"><i class="bi bi-inbox"></i><p>Ejecuta una búsqueda</p></div>
+                        </div>
+                    </div>
+                    <!-- Hacia adelante -->
+                    <div class="form-section">
+                        <div class="form-section-title" style="color:#16a34a">
+                            <i class="bi bi-arrow-right-circle"></i> Trazabilidad hacia adelante
+                        </div>
+                        <p style="font-size:.75rem;color:var(--color-text-muted);margin-bottom:10px">
+                            ¿A dónde fue? Ventas → Clientes
+                        </p>
+                        <div class="traza-timeline" id="trazaAdelante">
+                            <div class="empty-state" style="padding:20px"><i class="bi bi-inbox"></i><p>Ejecuta una búsqueda</p></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL VARIANTE -->
+<div class="modal fade" id="modalVariante" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nueva Variante</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div>
+                    <label class="lbl">Código de la variante *</label>
+                    <input class="input-app" id="varCodigo" placeholder="Ej: PROD-001-ROJO-M" />
+                </div>
+                <div style="margin-top:10px">
+                    <label class="lbl">Nombre *</label>
+                    <input class="input-app" id="varNombre" placeholder="Ej: Rojo talla M" />
+                </div>
+                <div style="margin-top:10px">
+                    <label class="lbl">Atributos (JSON)</label>
+                    <input class="input-app" id="varAtributos" placeholder='{"color":"rojo","talla":"M"}' />
+                </div>
+                <div style="margin-top:10px">
+                    <label class="lbl">Factor de conversión respecto al padre</label>
+                    <input class="input-app" id="varFactor" type="number" step="0.0001" value="1" />
+                    <div style="font-size:.75rem;color:var(--color-text-muted);margin-top:4px">
+                        Ej: si el padre es "Caja 12 unidades" y la variante es "Unidad", el factor es 0.0833
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarVariante()">
+                    <i class="bi bi-floppy"></i> Crear variante
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL AGREGAR CÓDIGO -->
+<div class="modal fade" id="modalAgregarCodigo" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Agregar código de barra</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div>
+                    <label class="lbl">Código *</label>
+                    <input class="input-app" id="acCodigo" placeholder="Escanear o escribir..." />
+                </div>
+                <div style="margin-top:10px">
+                    <label class="lbl">Tipo de código</label>
+                    <select class="input-app" id="acTipo">
+                        <option value="EAN13">EAN-13</option>
+                        <option value="UPC">UPC</option>
+                        <option value="QR">QR</option>
+                        <option value="INTERNO">Interno</option>
+                    </select>
+                </div>
+                <div style="margin-top:10px">
+                    <label class="check-toggle">
+                        <input type="checkbox" id="acPrincipal"> Establecer como código principal
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarCodigo()">
+                    <i class="bi bi-floppy"></i> Agregar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL AGREGAR PROVEEDOR AL PRODUCTO -->
+<div class="modal fade" id="modalAgregarProveedorProd" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Agregar proveedor al producto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div>
+                    <label class="lbl">Proveedor *</label>
+                    <select class="input-app" id="apProveedorId">
+                        <option value="0">Seleccionar...</option>
+                        @foreach (var pv in proveedores)
+                        { <option value="@pv.Id">@pv.NombreComercial</option> }
+                    </select>
+                </div>
+                <div class="form-grid-2" style="margin-top:10px">
+                    <div>
+                        <label class="lbl">Prioridad</label>
+                        <select class="input-app" id="apPrioridad">
+                            <option value="1">1 — Principal</option>
+                            <option value="2">2 — Secundario</option>
+                            <option value="3">3 — Terciario</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Código en el proveedor</label>
+                        <input class="input-app" id="apCodigoProveedor" placeholder="Ref. del proveedor" />
+                    </div>
+                </div>
+                <div class="form-grid-2" style="margin-top:10px">
+                    <div>
+                        <label class="lbl">Último precio compra (Q)</label>
+                        <input class="input-app" id="apPrecio" type="number" step="0.01" value="0" />
+                    </div>
+                    <div>
+                        <label class="lbl">Días de entrega</label>
+                        <input class="input-app" id="apDiasEntrega" type="number" value="7" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarProveedorProducto()">
+                    <i class="bi bi-floppy"></i> Agregar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+const listas = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(listasPrecios.Select(l => new { l.Id, l.Nombre })));
+let volumenRows = 0, codigoRows = 1;
+
+// ── UTILIDADES ─────────────────────────────────────────────
+function switchTab(e, panelId) {
+    const container = e.target.closest('.modal-body, .card-body');
+    container.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
+    container.querySelectorAll('.modal-tab-panel').forEach(p => p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById(panelId)?.classList.add('active');
+}
+
+async function post(url, data) {
+    const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': tok },
+        body: JSON.stringify(data)
+    });
+    return r.json();
+}
+
+function renderEditImagePreview(url) {
+    const cont = document.getElementById('eImagenPreview');
+    if (!cont) return;
+
+    cont.innerHTML = url
+        ? `<img src="${url}" alt="Imagen del producto" />`
+        : `<div class="image-preview-empty">
+                <i class="bi bi-image"></i>
+                <span>Este producto todavía no tiene imagen.</span>
+           </div>`;
+}
+
+function renderCreateImagePreview(fileOrUrl) {
+    const cont = document.getElementById('cImagenPreview');
+    if (!cont) return;
+
+    if (!fileOrUrl) {
+        cont.innerHTML = `<div class="image-preview-empty">
+                <i class="bi bi-image"></i>
+                <span>Selecciona una imagen para este nuevo producto.</span>
+           </div>`;
+        return;
+    }
+
+    const url = typeof fileOrUrl === 'string' ? fileOrUrl : URL.createObjectURL(fileOrUrl);
+    cont.innerHTML = `<img src="${url}" alt="Nueva imagen del producto" />`;
+}
+
+function actualizarMiniaturaTabla(productoId, url) {
+    const cell = document.getElementById(`prod-img-${productoId}`);
+    if (!cell) return;
+
+    cell.innerHTML = url
+        ? `<img src="${url}" alt="Imagen del producto" loading="lazy" />`
+        : '<i class="bi bi-box-seam"></i>';
+}
+
+function toggleManejoEspecial() {
+    document.getElementById('bloqManejoEspecial').style.display =
+        document.getElementById('cRequiereManejo').checked ? 'block' : 'none';
+}
+function toggleDocRequerido() {
+    document.getElementById('bloqDocRequerido').style.display =
+        document.getElementById('cRequiereDoc').checked ? 'block' : 'none';
+}
+function toggleEditManejo() {
+    document.getElementById('eBloqManejo').style.display =
+        document.getElementById('eRequiereManejo').checked ? 'block' : 'none';
+}
+function toggleEditDoc() {
+    document.getElementById('eBloqDoc').style.display =
+        document.getElementById('eRequiereDoc').checked ? 'block' : 'none';
+}
+
+// ── CREAR PRODUCTO ─────────────────────────────────────────
+function abrirCrear() {
+    document.getElementById('cImagenFile').value = '';
+    renderCreateImagePreview(null);
+    new bootstrap.Modal(document.getElementById('modalCrear')).show();
+}
+
+async function guardarProducto() {
+    const imagenFile = document.getElementById('cImagenFile')?.files?.[0] ?? null;
+    const codigos = [];
+    document.querySelectorAll('#bodyCodigos tr').forEach((row, i) => {
+        const val = row.querySelector('.cod-valor')?.value?.trim();
+        if (val) codigos.push({
+            Codigo: val,
+            TipoCodigo: row.querySelector('.cod-tipo')?.value ?? 'EAN13',
+            EsPrincipal: row.querySelector('input[name="codPrincipal"]')?.checked ?? i === 0
+        });
+    });
+
+    const precios = [];
+    document.querySelectorAll('.precio-lista').forEach(inp => {
+        if (parseFloat(inp.value) > 0) {
+            const listaId = parseInt(inp.dataset.lista);
+            precios.push({
+                ListaPrecioId: listaId,
+                Precio: parseFloat(inp.value),
+                PrecioMinimo: parseFloat(document.querySelector(`.precio-min[data-lista="${listaId}"]`)?.value ?? 0) || null,
+                Moneda: document.querySelector(`.precio-moneda[data-lista="${listaId}"]`)?.value ?? 'GTQ'
+            });
+        }
+    });
+
+    const dto = {
+        Codigo: document.getElementById('cCodigo').value,
+        Nombre: document.getElementById('cNombre').value,
+        Descripcion: document.getElementById('cDescripcion').value,
+        CategoriaId: parseInt(document.getElementById('cCategoria').value),
+        MarcaId: parseInt(document.getElementById('cMarca').value),
+        UnidadMedidaId: parseInt(document.getElementById('cUnidad').value),
+        CodigoArancelario: document.getElementById('cArancelario').value,
+        CodigoProveedor: document.getElementById('cCodProveedor').value,
+        PaisOrigen: document.getElementById('cPaisOrigen').value,
+        PesoKg: parseFloat(document.getElementById('cPeso')?.value ?? 0),
+        LargoCm: 0, AnchoCm: 0, AltoCm: 0,
+        TiempoReposicionDias: parseInt(document.getElementById('cTiempoReposicion').value),
+        StockMinimo: parseFloat(document.getElementById('cStockMin')?.value ?? 0),
+        StockMaximo: parseFloat(document.getElementById('cStockMax')?.value ?? 0),
+        StockSeguridad: parseFloat(document.getElementById('cStockSeg')?.value ?? 0),
+        PuntoReorden: parseFloat(document.getElementById('cPuntoReorden')?.value ?? 0),
+        MetodoValuacion: document.getElementById('cMetodoValuacion')?.value ?? 'PROMEDIO',
+        TieneLote: document.getElementById('cTieneLote').checked,
+        TieneVencimiento: document.getElementById('cTieneVencimiento').checked,
+        TieneSerie: document.getElementById('cTieneSerie').checked,
+        TieneVariantes: document.getElementById('cTieneVariantes').checked,
+        RequiereDocumentoVenta: document.getElementById('cRequiereDoc').checked,
+        DocumentoRequerido: document.getElementById('cDocRequerido').value,
+        RequiereManejoEspecial: document.getElementById('cRequiereManejo').checked,
+        TipoManejoEspecial: document.getElementById('cTipoManejo')?.value,
+        TemperaturaAlmacenamiento: document.getElementById('cTemperatura')?.value,
+        TipoIVA: document.getElementById('cTipoIVA').value,
+        EsServicio: document.getElementById('cEsServicio').checked,
+        ProveedorId: parseInt(document.getElementById('cProveedorId').value),
+        PrecioUltimaCompra: parseFloat(document.getElementById('cPrecioCompra').value),
+        Codigos: codigos,
+        Precios: precios
+    };
+
+    if (!dto.Codigo || !dto.Nombre || !dto.CategoriaId || !dto.UnidadMedidaId) {
+        showToast('Completa los campos obligatorios: Código, Nombre, Categoría y Unidad.', 'warning');
+        return;
+    }
+
+    const r = await post('/Productos/Crear', dto);
+    if (r.ok) {
+        if (imagenFile && r.id) {
+            const fd = new FormData();
+            fd.append('id', r.id);
+            fd.append('imagen', imagenFile);
+
+            const subida = await fetch('/Productos/SubirImagen', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': tok },
+                body: fd
+            });
+
+            const ru = await subida.json();
+            if (!ru.ok) {
+                showToast(`${r.msg} Pero la imagen no se pudo subir: ${ru.msg}`, 'warning');
+            }
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('modalCrear'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(() => location.reload(), 800);
+    } else {
+        showToast(r.msg, 'danger');
+    }
+}
+
+document.getElementById('cImagenFile')?.addEventListener('change', e => {
+    const file = e.target.files?.[0] ?? null;
+    renderCreateImagePreview(file);
+});
+
+function agregarFilaCodigo() {
+    const tbody = document.getElementById('bodyCodigos');
+    const tr = document.createElement('tr');
+    tr.id = `rowCodigo-${codigoRows}`;
+    tr.innerHTML = `
+        <td><input class="input-app cod-valor" placeholder="Escanear o escribir código" /></td>
+        <td>
+            <select class="input-app cod-tipo">
+                <option value="EAN13">EAN-13</option>
+                <option value="UPC">UPC</option>
+                <option value="QR">QR</option>
+                <option value="INTERNO">Interno</option>
+            </select>
+        </td>
+        <td style="text-align:center"><input type="radio" name="codPrincipal" value="${codigoRows}" /></td>
+        <td><button class="btn-icon-app" onclick="this.closest('tr').remove()" type="button"><i class="bi bi-trash" style="color:#dc2626"></i></button></td>`;
+    tbody.appendChild(tr);
+    codigoRows++;
+}
+
+// ── EDITAR PRODUCTO ────────────────────────────────────────
+async function abrirEditar(id) {
+    const r = await fetch(`/Productos/Detalle/${id}`);
+    const p = await r.json();
+
+    document.getElementById('eId').value = p.id;
+    document.getElementById('eNombreHeader').textContent = p.nombre;
+    document.getElementById('eCodigo').value = p.codigo;
+    document.getElementById('eNombre').value = p.nombre;
+    document.getElementById('eDescripcion').value = p.descripcion ?? '';
+    document.getElementById('eArancelario').value = p.codigoArancelario ?? '';
+    document.getElementById('eCodProveedor').value = p.codigoProveedor ?? '';
+    document.getElementById('ePaisOrigen').value = p.paisOrigen ?? '';
+    document.getElementById('eCategoria').value = p.categoriaId;
+    document.getElementById('eMarca').value = p.marcaId ?? 0;
+    document.getElementById('eUnidad').value = p.unidadMedidaId;
+    document.getElementById('eTipoIVA').value = p.tipoIVA;
+    document.getElementById('eEsServicio').checked = p.esServicio;
+    document.getElementById('eTieneLote').checked = p.tieneLote;
+    document.getElementById('eTieneVencimiento').checked = p.tieneVencimiento;
+    document.getElementById('eTieneSerie').checked = p.tieneSerie;
+    document.getElementById('eTieneVariantes').checked = p.tieneVariantes;
+    document.getElementById('ePeso').value = p.pesoKg;
+    document.getElementById('eLargo').value = p.largoCm;
+    document.getElementById('eAncho').value = p.anchoCm;
+    document.getElementById('eAlto').value = p.altoCm;
+    document.getElementById('eStockMin').value = p.stockMinimo;
+    document.getElementById('eStockMax').value = p.stockMaximo;
+    document.getElementById('eStockSeg').value = p.stockSeguridad;
+    document.getElementById('ePuntoReorden').value = p.puntoReorden;
+    document.getElementById('eMetodoValuacion').value = p.metodoValuacion;
+    document.getElementById('eTemperatura').value = p.temperaturaAlmacenamiento ?? '';
+    document.getElementById('eRequiereManejo').checked = p.requiereManejoEspecial;
+    document.getElementById('eRequiereDoc').checked = p.requiereDocumentoVenta;
+    document.getElementById('eTipoManejo').value = p.tipoManejoEspecial ?? '';
+    document.getElementById('eDocRequerido').value = p.documentoRequerido ?? '';
+    document.getElementById('eImagenFile').value = '';
+    renderEditImagePreview(p.imagen);
+    toggleEditManejo(); toggleEditDoc();
+
+    // Proveedores
+    const tbProv = document.getElementById('tbodyProveedoresEditar');
+    tbProv.innerHTML = p.proveedores.map(pv => `
+        <tr>
+            <td style="font-weight:500">${pv.nombre}</td>
+            <td><span class="badge-solid badge-solid-info">P${pv.prioridad}</span></td>
+            <td style="font-family:monospace;font-size:.8125rem">${pv.codigoEnProveedor ?? '—'}</td>
+            <td style="text-align:right;font-weight:600">Q ${pv.precioUltimaCompra.toFixed(2)}</td>
+            <td style="text-align:center">${pv.tiempoEntregaDias}d</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="empty-state" style="padding:16px;text-align:center">Sin proveedores</td></tr>';
+
+    // Variantes
+    renderizarVariantes(p.variantes);
+
+    // Sustitutos y complementarios
+    renderizarSustitutos(p.sustitutos);
+    renderizarComplementarios(p.complementarios);
+
+    // Stock
+    document.getElementById('stockResumen').innerHTML = p.stocks.length
+        ? `<table class="inner-table"><thead><tr><th>Bodega</th><th>Ubicación</th><th style="text-align:right">Cantidad</th><th style="text-align:right">Reservada</th><th style="text-align:right">Disponible</th><th style="text-align:right">Costo prom.</th></tr></thead><tbody>
+            ${p.stocks.map(s => `<tr>
+                <td style="font-weight:500">${s.bodega}</td>
+                <td style="font-family:monospace;font-size:.8125rem">${s.ubicacion ?? '—'}</td>
+                <td style="text-align:right">${s.cantidad.toFixed(2)}</td>
+                <td style="text-align:right;color:#d97706">${s.cantidadReservada.toFixed(2)}</td>
+                <td style="text-align:right;font-weight:700;color:#16a34a">${s.disponible.toFixed(2)}</td>
+                <td style="text-align:right">Q ${s.costoPromedio.toFixed(4)}</td>
+            </tr>`).join('')}
+            <tr style="background:#f8f9fa;font-weight:700">
+                <td colspan="2">TOTAL</td>
+                <td style="text-align:right">${p.stockTotal.toFixed(2)}</td>
+                <td colspan="3"></td>
+            </tr>
+            </tbody></table>`
+        : '<div class="empty-state"><i class="bi bi-box-seam"></i><p>Sin movimientos de stock registrados.</p></div>';
+
+    // Códigos
+    const tbCod = document.getElementById('tbodyCodigosEditar');
+    tbCod.innerHTML = p.codigos.map(c => `
+        <tr>
+            <td style="font-family:monospace;font-weight:600">${c.codigo}</td>
+            <td><span class="metodo-badge">${c.tipoCodigo}</span></td>
+            <td style="text-align:center">${c.esPrincipal ? '<i class="bi bi-check-circle-fill" style="color:#16a34a"></i>' : ''}</td>
+            <td><button class="btn-icon-app" onclick="eliminarCodigo(${c.id},this)"><i class="bi bi-trash" style="color:#dc2626"></i></button></td>
+        </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:#9ca3af;padding:16px">Sin códigos adicionales</td></tr>';
+
+    new bootstrap.Modal(document.getElementById('modalEditar')).show();
+}
+
+async function subirImagenProducto() {
+    const productoId = parseInt(document.getElementById('eId').value);
+    const input = document.getElementById('eImagenFile');
+    const archivo = input?.files?.[0];
+
+    if (!productoId) {
+        showToast('Primero selecciona un producto.', 'warning');
+        return;
+    }
+
+    if (!archivo) {
+        showToast('Selecciona una imagen para subir.', 'warning');
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('id', productoId);
+    fd.append('imagen', archivo);
+
+    const resp = await fetch('/Productos/SubirImagen', {
+        method: 'POST',
+        headers: { 'RequestVerificationToken': tok },
+        body: fd
+    });
+
+    const r = await resp.json();
+    if (r.ok) {
+        renderEditImagePreview(r.url);
+        actualizarMiniaturaTabla(productoId, r.url);
+        input.value = '';
+        showToast(r.msg, 'success');
+    } else {
+        showToast(r.msg, 'danger');
+    }
+}
+
+function renderizarVariantes(variantes) {
+    const div = document.getElementById('listaVariantes');
+    if (!variantes.length) {
+        div.innerHTML = '<div class="empty-state"><i class="bi bi-grid-3x3-gap"></i><p>Sin variantes registradas.</p></div>';
+        return;
+    }
+    div.innerHTML = variantes.map(v => `
+        <div class="variante-row">
+            <div style="font-family:monospace;font-size:.8125rem;color:#9ca3af;width:120px">${v.codigo}</div>
+            <div style="flex:1;font-weight:600">${v.nombre}</div>
+            <div style="font-size:.75rem;color:#9ca3af">${v.atributos ?? ''}</div>
+            <div style="font-size:.8125rem;color:#0891b2">×${v.factorConversion}</div>
+            <button class="btn-icon-app" onclick="eliminarVariante(${v.id},this)">
+                <i class="bi bi-trash" style="color:#dc2626"></i>
+            </button>
+        </div>`).join('');
+}
+
+function renderizarSustitutos(sust) {
+    document.getElementById('listaSustitutos').innerHTML = sust.length
+        ? sust.map(s => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6">
+            <i class="bi bi-arrow-left-right" style="color:#0891b2"></i>
+            <span style="font-size:.8125rem;font-weight:500">${s.nombre}</span>
+            <span style="font-family:monospace;font-size:.75rem;color:#9ca3af">${s.codigo}</span>
+            <span style="flex:1;font-size:.75rem;color:#9ca3af">${s.nota ?? ''}</span>
+          </div>`).join('')
+        : '<div style="font-size:.8125rem;color:#9ca3af">Sin sustitutos definidos.</div>';
+}
+
+function renderizarComplementarios(comp) {
+    document.getElementById('listaComplementarios').innerHTML = comp.length
+        ? comp.map(c => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6">
+            <i class="bi bi-link-45deg" style="color:#16a34a"></i>
+            <span style="font-size:.8125rem;font-weight:500">${c.nombre}</span>
+            <span style="font-family:monospace;font-size:.75rem;color:#9ca3af">${c.codigo}</span>
+          </div>`).join('')
+        : '<div style="font-size:.8125rem;color:#9ca3af">Sin complementarios definidos.</div>';
+}
+
+async function guardarEdicion() {
+    const dto = {
+        Id: parseInt(document.getElementById('eId').value),
+        Codigo: document.getElementById('eCodigo').value,
+        Nombre: document.getElementById('eNombre').value,
+        Descripcion: document.getElementById('eDescripcion').value,
+        CategoriaId: parseInt(document.getElementById('eCategoria').value),
+        MarcaId: parseInt(document.getElementById('eMarca').value),
+        UnidadMedidaId: parseInt(document.getElementById('eUnidad').value),
+        CodigoArancelario: document.getElementById('eArancelario').value,
+        CodigoProveedor: document.getElementById('eCodProveedor').value,
+        PaisOrigen: document.getElementById('ePaisOrigen').value,
+        PesoKg: parseFloat(document.getElementById('ePeso').value),
+        LargoCm: parseFloat(document.getElementById('eLargo').value),
+        AnchoCm: parseFloat(document.getElementById('eAncho').value),
+        AltoCm: parseFloat(document.getElementById('eAlto').value),
+        TiempoReposicionDias: parseInt(document.getElementById('eStockMin')?.value ?? 0),
+        StockMinimo: parseFloat(document.getElementById('eStockMin').value),
+        StockMaximo: parseFloat(document.getElementById('eStockMax').value),
+        StockSeguridad: parseFloat(document.getElementById('eStockSeg').value),
+        PuntoReorden: parseFloat(document.getElementById('ePuntoReorden').value),
+        MetodoValuacion: document.getElementById('eMetodoValuacion').value,
+        TieneLote: document.getElementById('eTieneLote').checked,
+        TieneVencimiento: document.getElementById('eTieneVencimiento').checked,
+        TieneSerie: document.getElementById('eTieneSerie').checked,
+        TieneVariantes: document.getElementById('eTieneVariantes').checked,
+        RequiereDocumentoVenta: document.getElementById('eRequiereDoc').checked,
+        DocumentoRequerido: document.getElementById('eDocRequerido').value,
+        RequiereManejoEspecial: document.getElementById('eRequiereManejo').checked,
+        TipoManejoEspecial: document.getElementById('eTipoManejo').value,
+        TemperaturaAlmacenamiento: document.getElementById('eTemperatura').value,
+        TipoIVA: document.getElementById('eTipoIVA').value,
+        EsServicio: document.getElementById('eEsServicio').checked
+    };
+    const r = await post('/Productos/Editar', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalEditar'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(() => location.reload(), 800);
+    } else showToast(r.msg, 'danger');
+}
+
+// ── PRECIOS ────────────────────────────────────────────────
+async function abrirPrecios(id, nombre) {
+    document.getElementById('pProductoId').value = id;
+    document.getElementById('pNombreHeader').textContent = nombre;
+    await cargarPreciosListas(id);
+    await cargarHistorialPrecios();
+    new bootstrap.Modal(document.getElementById('modalPrecios')).show();
+}
+
+async function cargarPreciosListas(id) {
+    const r = await fetch(`/Productos/Detalle/${id}`);
+    const p = await r.json();
+    const div = document.getElementById('preciosListas');
+    div.innerHTML = listas.map(l => {
+        const pr = p.precios.find(x => x.listaPrecioId === l.id);
+        return `
+        <div class="form-section" style="margin-bottom:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                <div class="form-section-title" style="margin:0">${l.nombre}</div>
+                <button class="btn-primary-app" style="padding:5px 12px;font-size:.75rem"
+                        onclick="abrirCambioPrecio(${id},'${l.nombre}',${l.id},${pr?.precio??0},${pr?.precioMinimo??0})">
+                    <i class="bi bi-pencil"></i> ${pr ? 'Cambiar precio' : 'Definir precio'}
+                </button>
+            </div>
+            <div class="form-grid-3">
+                <div>
+                    <div style="font-size:.75rem;color:#9ca3af;font-weight:600;text-transform:uppercase">Precio actual</div>
+                    <div style="font-size:1.375rem;font-weight:700;color:#111827">${pr ? 'Q '+pr.precio.toFixed(2) : '—'}</div>
+                </div>
+                <div>
+                    <div style="font-size:.75rem;color:#9ca3af;font-weight:600;text-transform:uppercase">Precio mínimo</div>
+                    <div style="font-size:1.375rem;font-weight:700;color:#dc2626">${pr?.precioMinimo ? 'Q '+pr.precioMinimo.toFixed(2) : '—'}</div>
+                </div>
+                <div>
+                    <div style="font-size:.75rem;color:#9ca3af;font-weight:600;text-transform:uppercase">Moneda</div>
+                    <div style="font-size:1rem;font-weight:600">${pr?.moneda ?? 'GTQ'}</div>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function abrirCambioPrecio(productoId, listaNombre, listaId, precioActual, precioMin) {
+    document.getElementById('cpProductoId').value = productoId;
+    document.getElementById('cpListaId').value = listaId;
+    document.getElementById('cpListaNombre').textContent = listaNombre;
+    document.getElementById('cpNuevoPrecio').value = precioActual || '';
+    document.getElementById('cpPrecioMinimo').value = precioMin || '';
+    document.getElementById('cpMotivo').value = '';
+    document.getElementById('cpVigenciaHasta').value = '';
+    new bootstrap.Modal(document.getElementById('modalCambioPrecio')).show();
+}
+
+async function confirmarCambioPrecio() {
+    const dto = {
+        ProductoId: parseInt(document.getElementById('cpProductoId').value),
+        ListaPrecioId: parseInt(document.getElementById('cpListaId').value),
+        NuevoPrecio: parseFloat(document.getElementById('cpNuevoPrecio').value),
+        PrecioMinimo: parseFloat(document.getElementById('cpPrecioMinimo').value) || null,
+        Moneda: document.getElementById('cpMoneda').value,
+        Motivo: document.getElementById('cpMotivo').value,
+        VigenciaHasta: document.getElementById('cpVigenciaHasta').value || null
+    };
+    if (!dto.Motivo) { showToast('El motivo del cambio es obligatorio.', 'warning'); return; }
+    const r = await post('/Productos/CambiarPrecio', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalCambioPrecio'))?.hide();
+        showToast(r.msg, 'success');
+        await cargarPreciosListas(dto.ProductoId);
+    } else showToast(r.msg, 'danger');
+}
+
+// Volumen
+function agregarFilaVolumen() {
+    const tbody = document.getElementById('bodyVolumen');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td><input class="input-app vol-desde" type="number" step="1" placeholder="1" style="width:90px"/></td>
+        <td><input class="input-app vol-hasta" type="number" step="1" placeholder="10" style="width:90px"/></td>
+        <td><div class="input-group-app"><span class="input-prefix">Q</span><input class="input-app vol-precio" type="number" step="0.01" placeholder="0.00" style="width:110px"/></div></td>
+        <td><button class="btn-icon-app" onclick="this.closest('tr').remove()" type="button"><i class="bi bi-trash" style="color:#dc2626"></i></button></td>`;
+    tbody.appendChild(tr);
+}
+
+async function guardarVolumen() {
+    const pid = parseInt(document.getElementById('pProductoId').value);
+    const lid = parseInt(document.getElementById('volListaId').value);
+    const filas = document.querySelectorAll('#bodyVolumen tr');
+    const dtos = [];
+    filas.forEach(tr => {
+        const desde = parseFloat(tr.querySelector('.vol-desde')?.value);
+        const hasta = parseFloat(tr.querySelector('.vol-hasta')?.value);
+        const precio = parseFloat(tr.querySelector('.vol-precio')?.value);
+        if (desde && hasta && precio) dtos.push({ ProductoId: pid, ListaPrecioId: lid, CantidadDesde: desde, CantidadHasta: hasta, Precio: precio });
+    });
+    if (!dtos.length) { showToast('Agrega al menos un rango de volumen.', 'warning'); return; }
+    const r = await post('/Productos/GuardarVolumen', dtos);
+    if (r.ok) showToast(r.msg, 'success');
+    else showToast(r.msg, 'danger');
+}
+
+// Historial
+async function cargarHistorialPrecios() {
+    const pid = document.getElementById('pProductoId').value;
+    const lid = document.getElementById('histListaId')?.value ?? '';
+    const r = await fetch(`/Productos/HistorialPrecios?productoId=${pid}&listaId=${lid}`);
+    const historial = await r.json();
+    document.getElementById('tbodyHistorialPrecios').innerHTML = historial.length
+        ? historial.map(h => `
+            <tr>
+                <td style="font-size:.8125rem">${h.fecha}</td>
+                <td><span class="metodo-badge">L${h.listaId}</span></td>
+                <td style="text-align:right;text-decoration:line-through;color:#9ca3af">Q ${h.precioAnterior.toFixed(2)}</td>
+                <td style="text-align:right;font-weight:700;color:#16a34a">Q ${h.precioNuevo.toFixed(2)}</td>
+                <td style="font-size:.8125rem">${h.motivo}</td>
+                <td style="font-size:.8125rem;color:#9ca3af">${h.cambiadoPor}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="6" style="text-align:center;color:#9ca3af;padding:20px">Sin historial de cambios.</td></tr>';
+}
+
+// ── TRAZABILIDAD ───────────────────────────────────────────
+function abrirTrazabilidad(id, nombre) {
+    document.getElementById('trProductoId').value = id;
+    document.getElementById('trNombreHeader').textContent = nombre;
+    document.getElementById('trLote').value = '';
+    document.getElementById('trazaAtras').innerHTML = '<div class="empty-state" style="padding:20px"><i class="bi bi-search"></i><p>Ejecuta una búsqueda</p></div>';
+    document.getElementById('trazaAdelante').innerHTML = '<div class="empty-state" style="padding:20px"><i class="bi bi-search"></i><p>Ejecuta una búsqueda</p></div>';
+    new bootstrap.Modal(document.getElementById('modalTrazabilidad')).show();
+}
+
+async function cargarTrazabilidad() {
+    const pid = document.getElementById('trProductoId').value;
+    const lote = document.getElementById('trLote').value;
+    const r = await fetch(`/Productos/Trazabilidad?productoId=${pid}&lote=${lote}`);
+    const data = await r.json();
+
+    document.getElementById('trazaAtras').innerHTML = data.compras.length
+        ? data.compras.map(c => `
+            <div class="traza-item">
+                <div style="font-weight:600">${c.proveedor}</div>
+                <div style="font-size:.75rem;color:#9ca3af">OC: ${c.orden} · ${c.fecha}</div>
+                <div style="font-size:.8125rem">Lote: <strong>${c.numeroLote ?? '—'}</strong> · ${c.cantidad} uds. · Q${c.precioUnitario.toFixed(2)}</div>
+                ${c.fechaVencimiento ? `<div style="font-size:.75rem;color:#d97706"><i class="bi bi-calendar-x"></i> Vence: ${new Date(c.fechaVencimiento).toLocaleDateString('es-GT')}</div>` : ''}
+            </div>`).join('')
+        : '<div style="font-size:.8125rem;color:#9ca3af;padding:10px">Sin registros de compra encontrados.</div>';
+
+    document.getElementById('trazaAdelante').innerHTML = data.ventas.length
+        ? data.ventas.map(v => `
+            <div class="traza-item">
+                <div style="font-weight:600">${v.cliente}</div>
+                <div style="font-size:.75rem;color:#9ca3af">Factura: ${v.factura} · ${v.fecha}</div>
+                <div style="font-size:.8125rem">${v.cantidad} uds. · Q${v.total.toFixed(2)}</div>
+            </div>`).join('')
+        : '<div style="font-size:.8125rem;color:#9ca3af;padding:10px">Sin ventas del lote especificado.</div>';
+}
+
+// ── VARIANTES ──────────────────────────────────────────────
+function abrirCrearVariante() {
+    document.getElementById('varCodigo').value = '';
+    document.getElementById('varNombre').value = '';
+    document.getElementById('varAtributos').value = '';
+    document.getElementById('varFactor').value = 1;
+    new bootstrap.Modal(document.getElementById('modalVariante')).show();
+}
+
+async function guardarVariante() {
+    const dto = {
+        ProductoId: parseInt(document.getElementById('eId').value),
+        Codigo: document.getElementById('varCodigo').value,
+        Nombre: document.getElementById('varNombre').value,
+        Atributos: document.getElementById('varAtributos').value,
+        FactorConversion: parseFloat(document.getElementById('varFactor').value)
+    };
+    if (!dto.Codigo || !dto.Nombre) { showToast('Código y nombre son obligatorios.', 'warning'); return; }
+    const r = await post('/Productos/CrearVariante', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalVariante'))?.hide();
+        showToast(r.msg, 'success');
+        abrirEditar(dto.ProductoId);
+    } else showToast(r.msg, 'danger');
+}
+
+async function eliminarVariante(id, btn) {
+    showConfirm({
+        title: '¿Eliminar variante?',
+        msg: 'La variante quedará desactivada. Su stock e historial se mantienen.',
+        type: 'danger',
+        btnText: 'Eliminar',
+        onConfirm: async () => {
+            const r = await post('/Productos/EliminarVariante', { Id: id });
+            if (r.ok) {
+                btn.closest('.variante-row').remove();
+                showToast(r.msg, 'success');
+            } else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+// ── CÓDIGOS ────────────────────────────────────────────────
+function abrirAgregarCodigo() {
+    document.getElementById('acCodigo').value = '';
+    document.getElementById('acTipo').value = 'EAN13';
+    document.getElementById('acPrincipal').checked = false;
+    new bootstrap.Modal(document.getElementById('modalAgregarCodigo')).show();
+}
+
+async function guardarCodigo() {
+    const dto = {
+        ProductoId: parseInt(document.getElementById('eId').value),
+        Codigo: document.getElementById('acCodigo').value,
+        TipoCodigo: document.getElementById('acTipo').value,
+        EsPrincipal: document.getElementById('acPrincipal').checked
+    };
+    if (!dto.Codigo) { showToast('Ingresa el código.', 'warning'); return; }
+    const r = await post('/Productos/AgregarCodigo', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalAgregarCodigo'))?.hide();
+        showToast(r.msg, 'success');
+        abrirEditar(dto.ProductoId);
+    } else showToast(r.msg, 'danger');
+}
+
+async function eliminarCodigo(id, btn) {
+    showConfirm({
+        title: '¿Eliminar código de barra?',
+        msg: 'Esta acción no se puede deshacer.',
+        type: 'danger',
+        btnText: 'Eliminar',
+        onConfirm: async () => {
+            const r = await post('/Productos/EliminarCodigo', { Id: id });
+            if (r.ok) { btn.closest('tr').remove(); showToast(r.msg, 'success'); }
+            else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+// ── PROVEEDORES DEL PRODUCTO ───────────────────────────────
+function abrirAgregarProveedor() {
+    document.getElementById('apProveedorId').value = '0';
+    document.getElementById('apPrioridad').value = '1';
+    document.getElementById('apCodigoProveedor').value = '';
+    document.getElementById('apPrecio').value = '0';
+    document.getElementById('apDiasEntrega').value = '7';
+    new bootstrap.Modal(document.getElementById('modalAgregarProveedorProd')).show();
+}
+
+async function guardarProveedorProducto() {
+    const dto = {
+        ProductoId: parseInt(document.getElementById('eId').value),
+        ProveedorId: parseInt(document.getElementById('apProveedorId').value),
+        CodigoEnProveedor: document.getElementById('apCodigoProveedor').value,
+        Prioridad: parseInt(document.getElementById('apPrioridad').value),
+        Precio: parseFloat(document.getElementById('apPrecio').value),
+        DiasEntrega: parseFloat(document.getElementById('apDiasEntrega').value)
+    };
+    if (dto.ProveedorId === 0) { showToast('Selecciona un proveedor.', 'warning'); return; }
+    const r = await post('/Productos/AgregarProveedor', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalAgregarProveedorProd'))?.hide();
+        showToast(r.msg, 'success');
+        abrirEditar(dto.ProductoId);
+    } else showToast(r.msg, 'danger');
+}
+
+// ── SUSTITUTOS / COMPLEMENTARIOS ──────────────────────────
+let busqTimeout;
+async function buscarProductoRel(input, resultId) {
+    clearTimeout(busqTimeout);
+    const div = document.getElementById(resultId);
+    if (input.value.length < 2) { div.style.display = 'none'; return; }
+    busqTimeout = setTimeout(async () => {
+        const r = await fetch(`/Productos/Buscar?q=${encodeURIComponent(input.value)}`);
+        const lista = await r.json();
+        div.style.display = lista.length ? 'block' : 'none';
+        const tipo = resultId === 'resSustitutos' ? 'sustituto' : 'complementario';
+        div.innerHTML = lista.map(p => `
+            <div style="padding:8px 12px;cursor:pointer;border-bottom:1px solid #f3f4f6;font-size:.8125rem;display:flex;gap:8px;align-items:center"
+                 onmouseenter="this.style.background='#f8f9fa'" onmouseleave="this.style.background=''"
+                 onclick="agregarRelacion(${p.id},'${p.nombre.replace(/'/g,"\\'")}','${p.codigo}','${tipo}',this)">
+                <span style="font-family:monospace;color:#9ca3af">${p.codigo}</span>
+                <span style="font-weight:500">${p.nombre}</span>
+                <span style="color:#9ca3af">${p.um}</span>
+            </div>`).join('');
+    }, 300);
+}
+
+async function agregarRelacion(relId, nombre, codigo, tipo, el) {
+    el.closest('[id^="res"]').style.display = 'none';
+    const pid = parseInt(document.getElementById('eId').value);
+    const url = tipo === 'sustituto' ? '/Productos/AgregarSustituto' : '/Productos/AgregarComplementario';
+    const r = await post(url, { ProductoId: pid, RelacionadoId: relId, Nota: '' });
+    if (r.ok) {
+        showToast(r.msg, 'success');
+        const div = tipo === 'sustituto' ? document.getElementById('listaSustitutos') : document.getElementById('listaComplementarios');
+        const color = tipo === 'sustituto' ? '#0891b2' : '#16a34a';
+        const icon  = tipo === 'sustituto' ? 'arrow-left-right' : 'link-45deg';
+        div.insertAdjacentHTML('beforeend', `
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6">
+                <i class="bi bi-${icon}" style="color:${color}"></i>
+                <span style="font-size:.8125rem;font-weight:500">${nombre}</span>
+                <span style="font-family:monospace;font-size:.75rem;color:#9ca3af">${codigo}</span>
+            </div>`);
+    } else showToast(r.msg, 'danger');
+}
+
+// ── TOGGLE ACTIVO ──────────────────────────────────────────
+function toggleActivo(id, activo) {
+    showConfirm({
+        title: activo ? '¿Desactivar producto?' : '¿Activar producto?',
+        msg: activo
+            ? 'El producto no aparecerá en ventas ni compras.'
+            : 'El producto volverá a estar disponible.',
+        type: activo ? 'danger' : 'warning',
+        btnText: activo ? 'Desactivar' : 'Activar',
+        onConfirm: async () => {
+            const r = await post('/Productos/ToggleActivo', { Id: id });
+            if (r.ok) { showToast(r.msg, 'success'); setTimeout(() => location.reload(), 700); }
+            else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+function eliminarProducto(id, nombre) {
+    showConfirm({
+        title: '¿Eliminar producto?',
+        msg: `Se eliminará ${nombre}. Si el producto ya tiene movimientos o documentos relacionados, el sistema no lo permitirá.`,
+        type: 'danger',
+        btnText: 'Eliminar',
+        onConfirm: async () => {
+            const r = await post('/Productos/Eliminar', { Id: id });
+            if (r.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('modalEditar'))?.hide();
+                document.getElementById(`row-${id}`)?.remove();
+                showToast(r.msg, 'success');
+                setTimeout(() => location.reload(), 500);
+            } else {
+                showToast(r.msg, 'danger');
+            }
+        }
+    });
+}
+
+// ── PUNTO DE REORDEN AUTOMÁTICO ──────────────────────────
+async function calcularPuntoReorden() {
+    const id = document.getElementById('eId').value;
+    if (!id) return;
+    const r = await fetch(`/Productos/CalcularPuntoReorden?id=${id}`);
+    const data = await r.json();
+    document.getElementById('ePuntoReorden').value = data.puntoReorden ?? 0;
+    showToast('Punto de reorden calculado en base a consumo de los últimos 90 días.', 'info');
+}
+
+// ── EXPORTAR ──────────────────────────────────────────────
+function exportarExcel() {
+    window.location.href = '/Productos/Exportar?' + new URLSearchParams({
+        q: document.querySelector('[name="q"]')?.value ?? '',
+        categoriaId: document.querySelector('[name="categoriaId"]')?.value ?? '',
+        estado: document.querySelector('[name="estado"]')?.value ?? ''
+    });
+}
+</script>
+}

@@ -1,0 +1,815 @@
+@model SistemaERP.Models.CatalogosProductosViewModel
+@{
+    ViewData["Title"] = "Catálogos de Productos";
+    ViewData["Breadcrumb"] = "Inventario";
+
+    var tipo = Model.Tipo;
+    var titulo = tipo == "categorias" ? "Categorías" : tipo == "marcas" ? "Marcas" : "Unidades de Medida";
+    var tituloSingular = tipo == "categorias" ? "Categoría" : tipo == "marcas" ? "Marca" : "Unidad";
+    var totalActual = tipo == "categorias" ? Model.Categorias.Count : tipo == "marcas" ? Model.Marcas.Count : Model.Unidades.Count;
+}
+
+<style>
+.catalog-layout {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+.catalog-sidebar {
+    display: grid;
+    gap: 12px;
+}
+.catalog-shortcut {
+    display: block;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 2px;
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+    transition: var(--transition);
+}
+.catalog-shortcut:hover,
+.catalog-shortcut.active {
+    border-color: #0e7490;
+    box-shadow: 0 8px 24px rgba(14, 116, 144, .08);
+}
+.catalog-shortcut-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+.catalog-shortcut-icon {
+    color: var(--color-text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+}
+.catalog-shortcut.active .catalog-shortcut-icon {
+    color: #0e7490;
+}
+.catalog-shortcut-count {
+    font-size: 1.375rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    line-height: 1;
+}
+.catalog-shortcut-title {
+    font-size: .875rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin-bottom: 2px;
+}
+.catalog-shortcut-meta {
+    font-size: .75rem;
+    color: var(--color-text-muted);
+}
+.catalog-main-card {
+    overflow: hidden;
+}
+.catalog-toolbar {
+    padding: 16px;
+    border-bottom: 1px solid var(--color-border-light);
+    background: #fff;
+}
+.catalog-toolbar-row {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    align-items: center;
+}
+.catalog-toolbar-search {
+    position: relative;
+    flex: 0 1 240px;
+    min-width: 180px;
+}
+.catalog-toolbar .input-app {
+    width: auto;
+}
+.catalog-toolbar-search .input-app {
+    width: 100%;
+    padding-left: 34px;
+}
+.catalog-toolbar-search i {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-text-muted);
+}
+.catalog-toolbar-side {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+.catalog-filter-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.catalog-filter-btn i {
+    font-size: 1rem;
+}
+.catalog-meta {
+    font-size: .8125rem;
+    color: var(--color-text-muted);
+    margin-top: 10px;
+}
+.catalog-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+}
+.catalog-chip-active {
+    background: #ecfdf5;
+    color: #15803d;
+}
+.catalog-chip-inactive {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+.catalog-mini {
+    font-size: .75rem;
+    color: var(--color-text-muted);
+}
+.catalog-actions {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+}
+.catalog-empty {
+    padding: 36px 20px;
+}
+.catalog-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.catalog-inactive-note {
+    display: none;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+    border-radius: 2px;
+    font-size: .8125rem;
+}
+.catalog-inactive-note.show {
+    display: block;
+}
+@@media (max-width: 980px) {
+    .catalog-layout {
+        grid-template-columns: 1fr;
+    }
+    .catalog-toolbar-row {
+        flex-wrap: wrap;
+    }
+}
+@@media (max-width: 640px) {
+    .catalog-toolbar {
+        padding: 14px;
+    }
+    .catalog-toolbar-search,
+    .catalog-toolbar-side {
+        width: 100%;
+    }
+    .catalog-toolbar-side {
+        margin-left: 0;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+}
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Catálogos de Productos</h1>
+        <p class="page-subtitle">Administra categorías, marcas y unidades sin mezclar ese mantenimiento con el alta del producto.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn-secondary-app" href="@Url.Action("Index", "Productos")">
+            <i class="bi bi-box-seam"></i> Volver a Productos
+        </a>
+    </div>
+</div>
+
+<div class="catalog-layout">
+    <aside class="catalog-sidebar">
+        <a class="catalog-shortcut @(tipo == "categorias" ? "active" : "")" href="@Url.Action("Catalogos", "Productos", new { tipo = "categorias" })">
+            <div class="catalog-shortcut-top">
+                <div class="catalog-shortcut-icon"><i class="bi bi-diagram-3"></i></div>
+                <div class="catalog-shortcut-count">@Model.TotalCategorias</div>
+            </div>
+            <div class="catalog-shortcut-title">Categorías</div>
+            <div class="catalog-shortcut-meta">@Model.CategoriasActivas activas</div>
+        </a>
+
+        <a class="catalog-shortcut @(tipo == "marcas" ? "active" : "")" href="@Url.Action("Catalogos", "Productos", new { tipo = "marcas" })">
+            <div class="catalog-shortcut-top">
+                <div class="catalog-shortcut-icon"><i class="bi bi-bookmark-star"></i></div>
+                <div class="catalog-shortcut-count">@Model.TotalMarcas</div>
+            </div>
+            <div class="catalog-shortcut-title">Marcas</div>
+            <div class="catalog-shortcut-meta">@Model.MarcasActivas activas</div>
+        </a>
+
+        <a class="catalog-shortcut @(tipo == "unidades" ? "active" : "")" href="@Url.Action("Catalogos", "Productos", new { tipo = "unidades" })">
+            <div class="catalog-shortcut-top">
+                <div class="catalog-shortcut-icon"><i class="bi bi-rulers"></i></div>
+                <div class="catalog-shortcut-count">@Model.TotalUnidades</div>
+            </div>
+            <div class="catalog-shortcut-title">Unidades de medida</div>
+            <div class="catalog-shortcut-meta">@Model.UnidadesActivas activas</div>
+        </a>
+    </aside>
+
+    <section>
+        <div class="card catalog-main-card">
+            <div class="catalog-toolbar">
+                <form method="get" id="frmCatalogos">
+                    <input type="hidden" name="tipo" value="@tipo" />
+                    <div class="catalog-toolbar-row">
+                        <div class="catalog-toolbar-search">
+                            <i class="bi bi-search"></i>
+                            <input class="input-app" name="q" value="@Model.Q" placeholder="Buscar dentro de @titulo.ToLower()..." />
+                        </div>
+
+                        <select class="input-app" name="estado" onchange="this.form.submit()">
+                            <option value="">Estado: Todos</option>
+                            <option value="activo" selected="@(Model.Estado == "activo")">Activos</option>
+                            <option value="inactivo" selected="@(Model.Estado == "inactivo")">Inactivos</option>
+                        </select>
+
+                        <button type="submit" class="btn-primary-app catalog-filter-btn" title="Filtrar" aria-label="Filtrar">
+                            <i class="bi bi-funnel-fill"></i>
+                        </button>
+
+                        <a class="btn-secondary-app catalog-filter-btn" href="@Url.Action("Catalogos", "Productos", new { tipo })" title="Limpiar" aria-label="Limpiar">
+                            <i class="bi bi-arrow-repeat"></i>
+                        </a>
+
+                        <div class="catalog-toolbar-side">
+                            <button type="button" class="btn-primary-app" onclick="abrirNuevoCatalogo()">
+                                <i class="bi bi-plus-lg"></i> Nueva @tituloSingular
+                            </button>
+                        </div>
+                    </div>
+                    <div class="catalog-meta">@totalActual registro(s) visible(s) en @titulo.ToLower().</div>
+                </form>
+            </div>
+
+            @Html.AntiForgeryToken()
+
+            @if (tipo == "categorias")
+            {
+                if (!Model.Categorias.Any())
+                {
+                    <div class="empty-state catalog-empty">
+                        <i class="bi bi-diagram-3"></i>
+                        <p>No hay categorías para mostrar con los filtros actuales.</p>
+                        <button class="btn-primary-app" type="button" onclick="abrirNuevaCategoria()">
+                            <i class="bi bi-plus-lg"></i> Crear categoría
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th>Categoría</th>
+                                <th>Padre</th>
+                                <th>Código SAT</th>
+                                <th style="text-align:center">Productos</th>
+                                <th style="text-align:center">Estado</th>
+                                <th style="text-align:center;width:120px">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Categorias)
+                            {
+                                <tr>
+                                    <td>
+                                        <div style="font-weight:600">@item.Nombre</div>
+                                        <div class="catalog-mini">@(!string.IsNullOrWhiteSpace(item.Descripcion) ? item.Descripcion : "Sin descripción")</div>
+                                    </td>
+                                    <td>@(item.CategoriaPadreNombre ?? "Raíz")</td>
+                                    <td>@(item.CodigoArancelario ?? "—")</td>
+                                    <td style="text-align:center">@item.ProductosAsociados</td>
+                                    <td style="text-align:center">
+                                        <span class="catalog-chip @(item.Activo ? "catalog-chip-active" : "catalog-chip-inactive")">
+                                            <i class="bi bi-@(item.Activo ? "check-circle-fill" : "pause-circle-fill")"></i>
+                                            @(item.Activo ? "Activo" : "Inactivo")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="catalog-actions">
+                                            <button class="btn-icon-app"
+                                                    type="button"
+                                                    title="Editar"
+                                                    data-id="@item.Id"
+                                                    data-nombre="@item.Nombre"
+                                                    data-descripcion="@item.Descripcion"
+                                                    data-codigo="@item.CodigoArancelario"
+                                                    data-padreid="@item.CategoriaPadreId"
+                                                    data-activo="@item.Activo.ToString().ToLower()"
+                                                    onclick="abrirEditarCategoria(this)">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn-icon-app"
+                                                    type="button"
+                                                    title="@(item.Activo ? "Desactivar" : "Activar")"
+                                                    onclick="toggleCategoria(@item.Id, @item.Activo.ToString().ToLower())">
+                                                <i class="bi bi-@(item.Activo ? "toggle-on text-success" : "toggle-off")"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            }
+            else if (tipo == "marcas")
+            {
+                if (!Model.Marcas.Any())
+                {
+                    <div class="empty-state catalog-empty">
+                        <i class="bi bi-bookmark-star"></i>
+                        <p>No hay marcas para mostrar con los filtros actuales.</p>
+                        <button class="btn-primary-app" type="button" onclick="abrirNuevaMarca()">
+                            <i class="bi bi-plus-lg"></i> Crear marca
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th>Marca</th>
+                                <th style="text-align:center">Productos</th>
+                                <th style="text-align:center">Estado</th>
+                                <th style="text-align:center;width:120px">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Marcas)
+                            {
+                                <tr>
+                                    <td style="font-weight:600">@item.Nombre</td>
+                                    <td style="text-align:center">@item.ProductosAsociados</td>
+                                    <td style="text-align:center">
+                                        <span class="catalog-chip @(item.Activo ? "catalog-chip-active" : "catalog-chip-inactive")">
+                                            <i class="bi bi-@(item.Activo ? "check-circle-fill" : "pause-circle-fill")"></i>
+                                            @(item.Activo ? "Activo" : "Inactivo")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="catalog-actions">
+                                            <button class="btn-icon-app"
+                                                    type="button"
+                                                    title="Editar"
+                                                    data-id="@item.Id"
+                                                    data-nombre="@item.Nombre"
+                                                    data-activo="@item.Activo.ToString().ToLower()"
+                                                    onclick="abrirEditarMarca(this)">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn-icon-app"
+                                                    type="button"
+                                                    title="@(item.Activo ? "Desactivar" : "Activar")"
+                                                    onclick="toggleMarca(@item.Id, @item.Activo.ToString().ToLower())">
+                                                <i class="bi bi-@(item.Activo ? "toggle-on text-success" : "toggle-off")"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            }
+            else
+            {
+                if (!Model.Unidades.Any())
+                {
+                    <div class="empty-state catalog-empty">
+                        <i class="bi bi-rulers"></i>
+                        <p>No hay unidades de medida para mostrar con los filtros actuales.</p>
+                        <button class="btn-primary-app" type="button" onclick="abrirNuevaUnidad()">
+                            <i class="bi bi-plus-lg"></i> Crear unidad
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th>Unidad</th>
+                                <th>Abreviatura</th>
+                                <th style="text-align:center">Productos</th>
+                                <th style="text-align:center">Estado</th>
+                                <th style="text-align:center;width:120px">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Unidades)
+                            {
+                                <tr>
+                                    <td style="font-weight:600">@item.Nombre</td>
+                                    <td><span class="metodo-badge">@item.Abreviatura</span></td>
+                                    <td style="text-align:center">@item.ProductosAsociados</td>
+                                    <td style="text-align:center">
+                                        <span class="catalog-chip @(item.Activo ? "catalog-chip-active" : "catalog-chip-inactive")">
+                                            <i class="bi bi-@(item.Activo ? "check-circle-fill" : "pause-circle-fill")"></i>
+                                            @(item.Activo ? "Activo" : "Inactivo")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="catalog-actions">
+                                            <button class="btn-icon-app"
+                                                    type="button"
+                                                    title="Editar"
+                                                    data-id="@item.Id"
+                                                    data-nombre="@item.Nombre"
+                                                    data-abreviatura="@item.Abreviatura"
+                                                    data-activo="@item.Activo.ToString().ToLower()"
+                                                    onclick="abrirEditarUnidad(this)">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn-icon-app"
+                                                    type="button"
+                                                    title="@(item.Activo ? "Desactivar" : "Activar")"
+                                                    onclick="toggleUnidad(@item.Id, @item.Activo.ToString().ToLower())">
+                                                <i class="bi bi-@(item.Activo ? "toggle-on text-success" : "toggle-off")"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            }
+        </div>
+    </section>
+</div>
+
+<div class="modal fade" id="modalCategoria" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="categoriaModalTitle">Nueva categoría</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="catId" />
+                <div class="form-section">
+                    <div class="form-grid-2">
+                        <div>
+                            <label class="lbl">Nombre *</label>
+                            <input class="input-app" id="catNombre" placeholder="Ej: Bebidas" />
+                        </div>
+                        <div>
+                            <label class="lbl">Categoría padre</label>
+                            <select class="input-app" id="catPadreId">
+                                <option value="">Sin categoría padre</option>
+                                @foreach (var c in Model.CategoriasPadre)
+                                {
+                                    <option value="@c.Id">@c.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-grid-2" style="margin-top:10px">
+                        <div>
+                            <label class="lbl">Código arancelario</label>
+                            <input class="input-app" id="catCodigoArancelario" placeholder="Ej: 2202.10.00" />
+                        </div>
+                        <div style="display:flex;align-items:end">
+                            <label class="check-toggle" style="margin-bottom:8px">
+                                <input type="checkbox" id="catActivo" checked />
+                                Activa para selección en productos
+                            </label>
+                        </div>
+                    </div>
+                    <div class="catalog-inactive-note" id="catActivoNote">
+                        Si guardas esta categoría como inactiva, no aparecerá en los selects del módulo de productos.
+                    </div>
+                    <div style="margin-top:10px">
+                        <label class="lbl">Descripción</label>
+                        <textarea class="input-app" id="catDescripcion" rows="3" placeholder="Descripción opcional"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarCategoria()">Guardar categoría</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalMarca" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-md modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="marcaModalTitle">Nueva marca</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="marcaId" />
+                <div class="form-section">
+                    <div>
+                        <label class="lbl">Nombre *</label>
+                        <input class="input-app" id="marcaNombre" placeholder="Ej: Nestlé" />
+                    </div>
+                    <div style="margin-top:14px">
+                        <label class="check-toggle">
+                            <input type="checkbox" id="marcaActivo" checked />
+                            Activa para selección en productos
+                        </label>
+                    </div>
+                    <div class="catalog-inactive-note" id="marcaActivoNote">
+                        Si guardas esta marca como inactiva, no aparecerá en los selects del módulo de productos.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarMarca()">Guardar marca</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalUnidad" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-md modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="unidadModalTitle">Nueva unidad</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="unidadId" />
+                <div class="form-section">
+                    <div class="form-grid-2">
+                        <div>
+                            <label class="lbl">Nombre *</label>
+                            <input class="input-app" id="unidadNombre" placeholder="Ej: Caja" />
+                        </div>
+                        <div>
+                            <label class="lbl">Abreviatura *</label>
+                            <input class="input-app" id="unidadAbreviatura" maxlength="10" placeholder="Ej: CJ" />
+                        </div>
+                    </div>
+                    <div style="margin-top:14px">
+                        <label class="check-toggle">
+                            <input type="checkbox" id="unidadActivo" checked />
+                            Activa para selección en productos
+                        </label>
+                    </div>
+                    <div class="catalog-inactive-note" id="unidadActivoNote">
+                        Si guardas esta unidad como inactiva, no aparecerá en los selects del módulo de productos.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarUnidad()">Guardar unidad</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tipoActual = '@tipo';
+const tokCatalogos = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+
+async function postCatalogo(url, data) {
+    const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': tokCatalogos },
+        body: JSON.stringify(data)
+    });
+    return r.json();
+}
+
+function recargarCatalogos() {
+    window.location.reload();
+}
+
+function toggleActivoNote(checkboxId, noteId) {
+    const checkbox = document.getElementById(checkboxId);
+    const note = document.getElementById(noteId);
+    if (!checkbox || !note) return;
+    note.classList.toggle('show', !checkbox.checked);
+}
+
+function abrirNuevoCatalogo() {
+    if (tipoActual === 'categorias') abrirNuevaCategoria();
+    else if (tipoActual === 'marcas') abrirNuevaMarca();
+    else abrirNuevaUnidad();
+}
+
+function abrirNuevaCategoria() {
+    document.getElementById('categoriaModalTitle').textContent = 'Nueva categoría';
+    document.getElementById('catId').value = '';
+    document.getElementById('catNombre').value = '';
+    document.getElementById('catPadreId').value = '';
+    document.getElementById('catCodigoArancelario').value = '';
+    document.getElementById('catDescripcion').value = '';
+    document.getElementById('catActivo').checked = true;
+    toggleActivoNote('catActivo', 'catActivoNote');
+    new bootstrap.Modal(document.getElementById('modalCategoria')).show();
+}
+
+function abrirEditarCategoria(btn) {
+    document.getElementById('categoriaModalTitle').textContent = 'Editar categoría';
+    document.getElementById('catId').value = btn.dataset.id ?? '';
+    document.getElementById('catNombre').value = btn.dataset.nombre ?? '';
+    document.getElementById('catPadreId').value = btn.dataset.padreid ?? '';
+    document.getElementById('catCodigoArancelario').value = btn.dataset.codigo ?? '';
+    document.getElementById('catDescripcion').value = btn.dataset.descripcion ?? '';
+    document.getElementById('catActivo').checked = (btn.dataset.activo ?? 'true') === 'true';
+    toggleActivoNote('catActivo', 'catActivoNote');
+    new bootstrap.Modal(document.getElementById('modalCategoria')).show();
+}
+
+async function guardarCategoria() {
+    const dto = {
+        Id: parseInt(document.getElementById('catId').value || '0'),
+        CategoriaPadreId: document.getElementById('catPadreId').value ? parseInt(document.getElementById('catPadreId').value) : null,
+        Nombre: document.getElementById('catNombre').value,
+        Descripcion: document.getElementById('catDescripcion').value,
+        CodigoArancelario: document.getElementById('catCodigoArancelario').value,
+        Activo: document.getElementById('catActivo').checked
+    };
+
+    if (!dto.Nombre.trim()) {
+        showToast('El nombre de la categoría es obligatorio.', 'warning');
+        return;
+    }
+
+    const r = await postCatalogo('/Productos/GuardarCategoriaCatalogo', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalCategoria'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(recargarCatalogos, 500);
+    } else {
+        showToast(r.msg, 'danger');
+    }
+}
+
+function abrirNuevaMarca() {
+    document.getElementById('marcaModalTitle').textContent = 'Nueva marca';
+    document.getElementById('marcaId').value = '';
+    document.getElementById('marcaNombre').value = '';
+    document.getElementById('marcaActivo').checked = true;
+    toggleActivoNote('marcaActivo', 'marcaActivoNote');
+    new bootstrap.Modal(document.getElementById('modalMarca')).show();
+}
+
+function abrirEditarMarca(btn) {
+    document.getElementById('marcaModalTitle').textContent = 'Editar marca';
+    document.getElementById('marcaId').value = btn.dataset.id ?? '';
+    document.getElementById('marcaNombre').value = btn.dataset.nombre ?? '';
+    document.getElementById('marcaActivo').checked = (btn.dataset.activo ?? 'true') === 'true';
+    toggleActivoNote('marcaActivo', 'marcaActivoNote');
+    new bootstrap.Modal(document.getElementById('modalMarca')).show();
+}
+
+async function guardarMarca() {
+    const dto = {
+        Id: parseInt(document.getElementById('marcaId').value || '0'),
+        Nombre: document.getElementById('marcaNombre').value,
+        Activo: document.getElementById('marcaActivo').checked
+    };
+
+    if (!dto.Nombre.trim()) {
+        showToast('El nombre de la marca es obligatorio.', 'warning');
+        return;
+    }
+
+    const r = await postCatalogo('/Productos/GuardarMarcaCatalogo', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalMarca'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(recargarCatalogos, 500);
+    } else {
+        showToast(r.msg, 'danger');
+    }
+}
+
+function abrirNuevaUnidad() {
+    document.getElementById('unidadModalTitle').textContent = 'Nueva unidad de medida';
+    document.getElementById('unidadId').value = '';
+    document.getElementById('unidadNombre').value = '';
+    document.getElementById('unidadAbreviatura').value = '';
+    document.getElementById('unidadActivo').checked = true;
+    toggleActivoNote('unidadActivo', 'unidadActivoNote');
+    new bootstrap.Modal(document.getElementById('modalUnidad')).show();
+}
+
+function abrirEditarUnidad(btn) {
+    document.getElementById('unidadModalTitle').textContent = 'Editar unidad de medida';
+    document.getElementById('unidadId').value = btn.dataset.id ?? '';
+    document.getElementById('unidadNombre').value = btn.dataset.nombre ?? '';
+    document.getElementById('unidadAbreviatura').value = btn.dataset.abreviatura ?? '';
+    document.getElementById('unidadActivo').checked = (btn.dataset.activo ?? 'true') === 'true';
+    toggleActivoNote('unidadActivo', 'unidadActivoNote');
+    new bootstrap.Modal(document.getElementById('modalUnidad')).show();
+}
+
+async function guardarUnidad() {
+    const dto = {
+        Id: parseInt(document.getElementById('unidadId').value || '0'),
+        Nombre: document.getElementById('unidadNombre').value,
+        Abreviatura: document.getElementById('unidadAbreviatura').value,
+        Activo: document.getElementById('unidadActivo').checked
+    };
+
+    if (!dto.Nombre.trim() || !dto.Abreviatura.trim()) {
+        showToast('Nombre y abreviatura son obligatorios.', 'warning');
+        return;
+    }
+
+    const r = await postCatalogo('/Productos/GuardarUnidadCatalogo', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalUnidad'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(recargarCatalogos, 500);
+    } else {
+        showToast(r.msg, 'danger');
+    }
+}
+
+function toggleCategoria(id, activo) {
+    showConfirm({
+        title: activo ? '¿Desactivar categoría?' : '¿Activar categoría?',
+        msg: activo ? 'La categoría dejará de aparecer en productos nuevos.' : 'La categoría volverá a estar disponible.',
+        type: activo ? 'danger' : 'warning',
+        btnText: activo ? 'Desactivar' : 'Activar',
+        onConfirm: async () => {
+            const r = await postCatalogo('/Productos/ToggleCategoriaCatalogo', { Id: id });
+            if (r.ok) {
+                showToast(r.msg, 'success');
+                setTimeout(recargarCatalogos, 400);
+            } else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+function toggleMarca(id, activo) {
+    showConfirm({
+        title: activo ? '¿Desactivar marca?' : '¿Activar marca?',
+        msg: activo ? 'La marca dejará de aparecer en productos nuevos.' : 'La marca volverá a estar disponible.',
+        type: activo ? 'danger' : 'warning',
+        btnText: activo ? 'Desactivar' : 'Activar',
+        onConfirm: async () => {
+            const r = await postCatalogo('/Productos/ToggleMarcaCatalogo', { Id: id });
+            if (r.ok) {
+                showToast(r.msg, 'success');
+                setTimeout(recargarCatalogos, 400);
+            } else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+function toggleUnidad(id, activo) {
+    showConfirm({
+        title: activo ? '¿Desactivar unidad?' : '¿Activar unidad?',
+        msg: activo ? 'La unidad dejará de aparecer en productos nuevos.' : 'La unidad volverá a estar disponible.',
+        type: activo ? 'danger' : 'warning',
+        btnText: activo ? 'Desactivar' : 'Activar',
+        onConfirm: async () => {
+            const r = await postCatalogo('/Productos/ToggleUnidadCatalogo', { Id: id });
+            if (r.ok) {
+                showToast(r.msg, 'success');
+                setTimeout(recargarCatalogos, 400);
+            } else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+document.getElementById('catActivo')?.addEventListener('change', () => toggleActivoNote('catActivo', 'catActivoNote'));
+document.getElementById('marcaActivo')?.addEventListener('change', () => toggleActivoNote('marcaActivo', 'marcaActivoNote'));
+document.getElementById('unidadActivo')?.addEventListener('change', () => toggleActivoNote('unidadActivo', 'unidadActivoNote'));
+</script>
+}

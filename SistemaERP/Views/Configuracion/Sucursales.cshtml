@@ -1,0 +1,437 @@
+@model SistemaERP.Models.ConfigSucursalesViewModel
+@{
+    ViewData["Title"] = "Sucursales";
+    ViewData["Breadcrumb"] = "Sistema › Configuración";
+}
+
+<style>
+.cfgs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.cfgs-stat {
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: 2px;
+    padding: 8px 16px;
+}
+.cfgs-stat-label {
+    font-size: .75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--color-text-muted);
+    margin-bottom: 4px;
+}
+.cfgs-stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+}
+.cfgs-main-card {
+    overflow: hidden;
+}
+.cfgs-main-header {
+    padding: 18px 20px 8px;
+}
+.cfgs-main-body {
+    padding: 0 20px 20px;
+}
+.cfgs-card {
+    overflow: hidden;
+}
+.cfgs-toolbar {
+    padding: 16px;
+    border-bottom: 1px solid var(--color-border-light);
+    background: #fff;
+}
+.cfgs-toolbar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.cfgs-search {
+    position: relative;
+    flex: 0 1 240px;
+    min-width: 180px;
+}
+.cfgs-search .input-app {
+    width: 100%;
+    padding-left: 32px;
+}
+.cfgs-search i {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-text-muted);
+}
+.cfgs-toolbar .input-app {
+    width: auto;
+}
+.cfgs-filter-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.cfgs-toolbar-side {
+    margin-left: auto;
+}
+.cfgs-meta {
+    font-size: .8125rem;
+    color: var(--color-text-muted);
+    margin-top: 10px;
+}
+.cfgs-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+}
+.cfgs-status.active {
+    background: #ecfdf5;
+    color: #15803d;
+}
+.cfgs-status.inactive {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+.cfgs-mini {
+    font-size: .75rem;
+    color: var(--color-text-muted);
+}
+.cfgs-actions {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+}
+.cfgs-note {
+    display: none;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+    border-radius: 2px;
+    font-size: .8125rem;
+}
+.cfgs-note.show {
+    display: block;
+}
+@@media (max-width: 900px) {
+    .cfgs-grid {
+        grid-template-columns: 1fr;
+    }
+}
+@@media (max-width: 640px) {
+    .cfgs-toolbar-side {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+</style>
+
+<div class="card cfgs-main-card">
+<div class="cfgs-main-header">
+    <div>
+        <h1 class="page-title">Sucursales</h1>
+    </div>
+</div>
+
+<div class="cfgs-main-body">
+<div class="cfgs-grid">
+    <div class="cfgs-stat">
+        <div class="cfgs-stat-label">Total Sucursales</div>
+        <div class="cfgs-stat-value">@Model.TotalSucursales</div>
+    </div>
+    <div class="cfgs-stat">
+        <div class="cfgs-stat-label">Sucursales Activas</div>
+        <div class="cfgs-stat-value">@Model.SucursalesActivas</div>
+    </div>
+    <div class="cfgs-stat">
+        <div class="cfgs-stat-label">Empresas Activas</div>
+        <div class="cfgs-stat-value">@Model.TotalEmpresas</div>
+    </div>
+</div>
+
+<div class="card cfgs-card">
+    <div class="cfgs-toolbar">
+        <form method="get" id="frmSucursales">
+            <div class="cfgs-toolbar-row">
+                <div class="cfgs-search">
+                    <i class="bi bi-search"></i>
+                    <input class="input-app" name="q" value="@Model.Q" placeholder="Buscar por nombre, código, dirección o empresa..." />
+                </div>
+
+                <select class="input-app" name="empresaId" onchange="this.form.submit()">
+                    <option value="">Todas las empresas</option>
+                    @foreach (var e in Model.Empresas)
+                    {
+                        <option value="@e.Id" selected="@(Model.EmpresaId == e.Id)">@e.Nombre</option>
+                    }
+                </select>
+
+                <select class="input-app" name="estado" onchange="this.form.submit()">
+                    <option value="">Estado: Todas</option>
+                    <option value="activo" selected="@(Model.Estado == "activo")">Activas</option>
+                    <option value="inactivo" selected="@(Model.Estado == "inactivo")">Inactivas</option>
+                </select>
+
+                <button type="submit" class="btn-primary-app cfgs-filter-btn" title="Filtrar" aria-label="Filtrar">
+                    <i class="bi bi-funnel-fill"></i>
+                </button>
+
+                <a href="@Url.Action("Sucursales", "Configuracion")" class="btn-secondary-app cfgs-filter-btn" title="Limpiar" aria-label="Limpiar">
+                    <i class="bi bi-arrow-repeat"></i>
+                </a>
+
+                <div class="cfgs-toolbar-side">
+                    <button type="button" class="btn-primary-app" onclick="abrirNuevaSucursal()">
+                        <i class="bi bi-plus-lg"></i> Nueva Sucursal
+                    </button>
+                </div>
+            </div>
+            <div class="cfgs-meta">@Model.Sucursales.Count sucursal(es) visible(s) con los filtros actuales.</div>
+        </form>
+    </div>
+
+    @Html.AntiForgeryToken()
+
+    @if (!Model.Sucursales.Any())
+    {
+        <div class="empty-state" style="padding:40px 20px">
+            <i class="bi bi-geo-alt"></i>
+            <p>No hay sucursales para mostrar.</p>
+            <button type="button" class="btn-primary-app" onclick="abrirNuevaSucursal()">
+                <i class="bi bi-plus-lg"></i> Crear primera sucursal
+            </button>
+        </div>
+    }
+    else
+    {
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Sucursal</th>
+                    <th>Código</th>
+                    <th>Empresa</th>
+                    <th>Dirección</th>
+                    <th style="text-align:center">Uso</th>
+                    <th style="text-align:center">Estado</th>
+                    <th style="text-align:center;width:120px">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Sucursales)
+                {
+                    <tr>
+                        <td>
+                            <div style="font-weight:600">@item.Nombre</div>
+                            <div class="cfgs-mini">@(!string.IsNullOrWhiteSpace(item.Telefono) ? item.Telefono : "Sin teléfono")</div>
+                        </td>
+                        <td><span class="metodo-badge">@item.Codigo</span></td>
+                        <td>@item.EmpresaNombre</td>
+                        <td>@item.Direccion</td>
+                        <td style="text-align:center">
+                            <div class="cfgs-mini">Cajas: @item.TotalCajas</div>
+                            <div class="cfgs-mini">Bodegas: @item.TotalBodegas</div>
+                        </td>
+                        <td style="text-align:center">
+                            <span class="cfgs-status @(item.Activo ? "active" : "inactive")">
+                                <i class="bi bi-@(item.Activo ? "check-circle-fill" : "pause-circle-fill")"></i>
+                                @(item.Activo ? "Activa" : "Inactiva")
+                            </span>
+                        </td>
+                        <td>
+                            <div class="cfgs-actions">
+                                <button class="btn-icon-app"
+                                        type="button"
+                                        title="Editar"
+                                        data-id="@item.Id"
+                                        data-empresaid="@item.EmpresaId"
+                                        data-nombre="@item.Nombre"
+                                        data-codigo="@item.Codigo"
+                                        data-direccion="@item.Direccion"
+                                        data-telefono="@item.Telefono"
+                                        data-activo="@item.Activo.ToString().ToLower()"
+                                        onclick="abrirEditarSucursal(this)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn-icon-app"
+                                        type="button"
+                                        title="@(item.Activo ? "Desactivar" : "Activar")"
+                                        onclick="toggleSucursal(@item.Id, @item.Activo.ToString().ToLower())">
+                                    <i class="bi bi-@(item.Activo ? "toggle-on text-success" : "toggle-off")"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+</div>
+</div>
+
+<div class="modal fade" id="modalSucursal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="sucursalModalTitle">Nueva Sucursal</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="sucursalId" />
+                <div class="form-section">
+                    <div class="form-grid-2">
+                        <div>
+                            <label class="lbl">Empresa *</label>
+                            <select class="input-app" id="sucursalEmpresaId">
+                                <option value="">Seleccionar...</option>
+                                @foreach (var e in Model.Empresas)
+                                {
+                                    <option value="@e.Id">@e.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Código *</label>
+                            <input class="input-app" id="sucursalCodigo" placeholder="Ej: CEN-01" />
+                        </div>
+                    </div>
+                    <div class="form-grid-2" style="margin-top:10px">
+                        <div>
+                            <label class="lbl">Nombre *</label>
+                            <input class="input-app" id="sucursalNombre" placeholder="Ej: Sucursal Central" />
+                        </div>
+                        <div>
+                            <label class="lbl">Teléfono</label>
+                            <input class="input-app" id="sucursalTelefono" placeholder="Ej: 2222-2222" />
+                        </div>
+                    </div>
+                    <div style="margin-top:10px">
+                        <label class="lbl">Dirección *</label>
+                        <textarea class="input-app" id="sucursalDireccion" rows="3" placeholder="Dirección completa de la sucursal"></textarea>
+                    </div>
+                    <div style="margin-top:14px">
+                        <label class="check-toggle">
+                            <input type="checkbox" id="sucursalActivo" checked />
+                            Activa para uso en cajas, bodegas y operaciones
+                        </label>
+                    </div>
+                    <div class="cfgs-note" id="sucursalActivoNote">
+                        Si guardas esta sucursal como inactiva, no estará disponible para cajas ni otros módulos operativos.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarSucursal()">Guardar sucursal</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tokSucursal = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+
+async function postSucursal(url, data) {
+    const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': tokSucursal },
+        body: JSON.stringify(data)
+    });
+    return r.json();
+}
+
+function toggleSucursalNote() {
+    const note = document.getElementById('sucursalActivoNote');
+    const activo = document.getElementById('sucursalActivo');
+    note?.classList.toggle('show', !(activo?.checked ?? true));
+}
+
+function abrirNuevaSucursal() {
+    document.getElementById('sucursalModalTitle').textContent = 'Nueva Sucursal';
+    document.getElementById('sucursalId').value = '';
+    document.getElementById('sucursalEmpresaId').value = '';
+    document.getElementById('sucursalCodigo').value = '';
+    document.getElementById('sucursalNombre').value = '';
+    document.getElementById('sucursalTelefono').value = '';
+    document.getElementById('sucursalDireccion').value = '';
+    document.getElementById('sucursalActivo').checked = true;
+    toggleSucursalNote();
+    new bootstrap.Modal(document.getElementById('modalSucursal')).show();
+}
+
+function abrirEditarSucursal(btn) {
+    document.getElementById('sucursalModalTitle').textContent = 'Editar Sucursal';
+    document.getElementById('sucursalId').value = btn.dataset.id ?? '';
+    document.getElementById('sucursalEmpresaId').value = btn.dataset.empresaid ?? '';
+    document.getElementById('sucursalCodigo').value = btn.dataset.codigo ?? '';
+    document.getElementById('sucursalNombre').value = btn.dataset.nombre ?? '';
+    document.getElementById('sucursalTelefono').value = btn.dataset.telefono ?? '';
+    document.getElementById('sucursalDireccion').value = btn.dataset.direccion ?? '';
+    document.getElementById('sucursalActivo').checked = (btn.dataset.activo ?? 'true') === 'true';
+    toggleSucursalNote();
+    new bootstrap.Modal(document.getElementById('modalSucursal')).show();
+}
+
+async function guardarSucursal() {
+    const dto = {
+        Id: parseInt(document.getElementById('sucursalId').value || '0'),
+        EmpresaId: parseInt(document.getElementById('sucursalEmpresaId').value || '0'),
+        Nombre: document.getElementById('sucursalNombre').value,
+        Codigo: document.getElementById('sucursalCodigo').value,
+        Direccion: document.getElementById('sucursalDireccion').value,
+        Telefono: document.getElementById('sucursalTelefono').value,
+        Activo: document.getElementById('sucursalActivo').checked
+    };
+
+    if (!dto.EmpresaId) { showToast('Selecciona una empresa.', 'warning'); return; }
+    if (!dto.Nombre.trim()) { showToast('El nombre de la sucursal es obligatorio.', 'warning'); return; }
+    if (!dto.Codigo.trim()) { showToast('El código de la sucursal es obligatorio.', 'warning'); return; }
+    if (!dto.Direccion.trim()) { showToast('La dirección de la sucursal es obligatoria.', 'warning'); return; }
+
+    const r = await postSucursal('/Configuracion/GuardarSucursal', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalSucursal'))?.hide();
+        showToast(r.msg, 'success');
+        setTimeout(() => window.location.reload(), 500);
+    } else {
+        showToast(r.msg, 'danger');
+    }
+}
+
+function toggleSucursal(id, activo) {
+    showConfirm({
+        title: activo ? '¿Desactivar sucursal?' : '¿Activar sucursal?',
+        msg: activo
+            ? 'La sucursal dejará de estar disponible para operaciones nuevas.'
+            : 'La sucursal volverá a estar disponible en el sistema.',
+        type: activo ? 'danger' : 'warning',
+        btnText: activo ? 'Desactivar' : 'Activar',
+        onConfirm: async () => {
+            const r = await postSucursal('/Configuracion/ToggleSucursal', { Id: id });
+            if (r.ok) {
+                showToast(r.msg, 'success');
+                setTimeout(() => window.location.reload(), 400);
+            } else showToast(r.msg, 'danger');
+        }
+    });
+}
+
+document.getElementById('sucursalActivo')?.addEventListener('change', toggleSucursalNote);
+</script>
+}

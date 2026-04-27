@@ -1,0 +1,305 @@
+﻿@{
+    ViewData["Title"] = "Anulaciones FEL";
+    ViewData["Breadcrumb"] = "Ventas › Facturación FEL";
+    var docs = (List<SistemaERP.Models.DocumentoFEL>)ViewBag.Docs;
+}
+
+<style>
+    .fel-table-card {
+        overflow: hidden;
+    }
+    .fel-main-card {
+        overflow: hidden;
+    }
+    .fel-main-header {
+        padding: 18px 20px 8px;
+    }
+    .fel-main-body {
+        padding: 0 20px 20px;
+    }
+
+    .fel-table-header {
+        padding: 16px;
+        border-bottom: 1px solid var(--color-border-light);
+        background: #fff;
+    }
+
+    .fel-toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .fel-toolbar-search {
+        position: relative;
+        flex: 1 1 240px;
+        min-width: 220px;
+    }
+
+        .fel-toolbar-search .input-app {
+            width: 100%;
+            padding-left: 32px;
+        }
+
+    .plain-info-note {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        padding: 0;
+        border: none;
+        background: transparent;
+        border-radius: 0;
+        color: #111827;
+    }
+
+        .plain-info-note i,
+        .plain-info-note div,
+        .plain-info-note strong {
+            color: #111827;
+        }
+
+    .dte-chip {
+        display: inline-flex;
+        align-items: center;
+        font-size: .6875rem;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 2px;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .dte-FACT {
+        background: #eff6ff;
+        color: #1d4ed8
+    }
+
+    .dte-NCRE {
+        background: #fef2f2;
+        color: #dc2626
+    }
+
+    .estado-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: .75rem;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 20px
+    }
+
+        .estado-chip::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0
+        }
+
+    .ec-CERTIFICADO {
+        background: #f0fdf4;
+        color: #16a34a
+    }
+
+        .ec-CERTIFICADO::before {
+            background: #16a34a
+        }
+
+    .ec-ANULADO {
+        background: #f1f5f9;
+        color: #64748b
+    }
+
+        .ec-ANULADO::before {
+            background: #94a3b8
+        }
+</style>
+
+<div class="card fel-main-card">
+    <div class="fel-main-header">
+    <div>
+        <h1 class="page-title">Anulaciones FEL</h1>
+    </div>
+    </div>
+
+<div class="fel-main-body">
+<div class="plain-info-note" style="margin-bottom:16px">
+    <i class="bi bi-info-circle-fill"></i>
+    <div>
+        <strong>Reglas de anulación SAT Guatemala:</strong>
+        Un DTE certificado <strong>no se puede anular directamente</strong> — se anula mediante una Nota de Crédito (NCRE).
+        Solo es posible anulación directa dentro de las primeras <strong>48 horas</strong> de certificación, según el certificador.
+    </div>
+</div>
+
+<div class="card fel-table-card">
+    <div class="fel-table-header">
+        <form method="get">
+            <div class="fel-toolbar">
+                <div class="fel-toolbar-search">
+                    <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)"></i>
+                    <input class="input-app" name="q" value="@ViewBag.Q" placeholder="UUID, No. DTE..." />
+                </div>
+                <button type="submit" class="btn-primary-app"><i class="bi bi-funnel"></i> Filtrar</button>
+                <a href="/Facturacion/Anulaciones" class="btn-secondary-app"><i class="bi bi-x"></i> Limpiar</a>
+            </div>
+        </form>
+    </div>
+    <div class="table-wrap">
+        @if (!docs.Any())
+        {
+            <div class="empty-state"><i class="bi bi-x-circle"></i><p>Sin documentos para anular.</p></div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Tipo</th>
+                        <th>Serie / No.</th>
+                        <th>Autorización SAT</th>
+                        <th>Fecha certif.</th>
+                        <th>Cliente</th>
+                        <th style="text-align:right">Total</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center">Plazo anulación</th>
+                        <th style="text-align:center;width:120px">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in docs)
+                    {
+                        var dentroPlz = d.FechaAutorizacion.HasValue && (DateTime.Now - d.FechaAutorizacion.Value).TotalHours <= 48;
+                        <tr>
+                            <td><span class="dte-chip dte-@d.TipoDTE">@d.TipoDTE</span></td>
+                            <td style="font-family:monospace;font-size:.8125rem">@d.Serie / @d.Numero</td>
+                            <td style="font-family:monospace;font-size:.75rem;color:var(--color-text-secondary)">
+                                @(d.NumeroAutorizacion != null ? d.NumeroAutorizacion[..Math.Min(20, d.NumeroAutorizacion.Length)] + "..." : "—")
+                            </td>
+                            <td style="font-size:.8125rem">@d.FechaAutorizacion?.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td style="font-size:.875rem;font-weight:500">@(d.Venta?.Cliente?.NombreComercial ?? "CF")</td>
+                            <td style="text-align:right;font-weight:700">@(d.Venta != null ? "Q " + d.Venta.Total.ToString("N2") : "—")</td>
+                            <td style="text-align:center">
+                                <span class="estado-chip ec-@d.Estado">@d.Estado</span>
+                            </td>
+                            <td style="text-align:center">
+                                @if (d.Estado == "ANULADO")
+                                {
+                                    <span class="badge-status badge-neutral">Anulado</span>
+                                }
+                                else if (dentroPlz)
+                                {
+                                    var hrsRestantes = Math.Round(48 - (DateTime.Now - d.FechaAutorizacion!.Value).TotalHours, 1);
+                                    <span class="badge-status badge-success" title="Anulación directa disponible">
+                                        @hrsRestantes h restantes
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge-status badge-danger" title="Solo por Nota de Crédito">Vencido — NCRE</span>
+                                }
+                            </td>
+                            <td style="text-align:center">
+                                @if (d.Estado == "CERTIFICADO")
+                                {
+                                    <div style="display:flex;gap:4px;justify-content:center">
+                                        @if (dentroPlz)
+                                        {
+                                            <button class="btn-icon-app" title="Anulación directa (dentro del plazo)"
+                                                    onclick="abrirAnular(@d.Id, true)">
+                                                <i class="bi bi-x-circle" style="color:#dc2626"></i>
+                                            </button>
+                                        }
+                                        <button class="btn-icon-app" title="Emitir Nota de Crédito de anulación"
+                                                onclick="emitirNCRE(@d.Id)">
+                                            <i class="bi bi-dash-circle" style="color:#d97706"></i>
+                                        </button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+</div>
+</div>
+
+<!-- MODAL ANULAR -->
+<div class="modal fade" id="modalAnular" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-x-circle me-2" style="color:#dc2626"></i>Anular DTE</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="anulId" />
+                <div class="alert-app danger" style="margin-bottom:14px">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div>Anulación directa — documento dentro del plazo de 48 horas. Se anulará ante el SAT inmediatamente.</div>
+                </div>
+                <div>
+                    <label class="lbl">Motivo de anulación *</label>
+                    <textarea class="input-app" id="anulMotivo" rows="3" placeholder="Motivo claro de anulación..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-danger-app" onclick="confirmarAnular()">
+                    <i class="bi bi-x-circle"></i> Anular DTE
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+        async function post(url, d) {
+            const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+            return r.json();
+        }
+
+        function abrirAnular(id, dentroPlz) {
+            document.getElementById('anulId').value = id;
+            document.getElementById('anulMotivo').value = '';
+            new bootstrap.Modal(document.getElementById('modalAnular')).show();
+        }
+
+        async function confirmarAnular() {
+            const id = parseInt(document.getElementById('anulId').value);
+            const motivo = document.getElementById('anulMotivo').value.trim();
+            if (!motivo) { showToast('El motivo es obligatorio.', 'warning'); return; }
+            showConfirm({
+                title: '¿Anular definitivamente?', msg: 'Esta acción no se puede deshacer.',
+                type: 'danger', btnText: 'Sí, anular',
+                onConfirm: async () => {
+                    const r = await post('/Facturacion/AnularDTE', { DocumentoId: id, Motivo: motivo });
+                    bootstrap.Modal.getInstance(document.getElementById('modalAnular'))?.hide();
+                    if (r.ok) { showToast(r.msg, 'success'); setTimeout(() => location.reload(), 800); }
+                    else showToast(r.msg, 'danger');
+                }
+            });
+        }
+
+        async function emitirNCRE(id) {
+            showConfirm({
+                title: 'Emitir Nota de Crédito de anulación',
+                msg: 'Se emitirá una NCRE para anular este documento. Esto es el proceso correcto cuando el plazo de 48h ha vencido.',
+                type: 'warning', btnText: 'Emitir NCRE',
+                onConfirm: async () => {
+                    const r = await post('/Facturacion/EmitirNotaCreditoAnulacion', { DocumentoOriginalId: id });
+                    if (r.ok) { showToast(r.msg, 'success'); setTimeout(() => location.reload(), 800); }
+                    else showToast(r.msg, 'danger');
+                }
+            });
+        }
+    </script>
+}

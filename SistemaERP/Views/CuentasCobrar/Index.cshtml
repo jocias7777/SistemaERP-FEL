@@ -1,0 +1,677 @@
+﻿@{
+    ViewData["Title"] = "Cuentas por Cobrar";
+    ViewData["Breadcrumb"] = "Clientes";
+    var cxc       = (List<SistemaERP.Models.CuentaPorCobrar>)ViewBag.CXC;
+    var antiguedad = (List<SistemaERP.Services.AntiguedadSaldo>)ViewBag.Antiguedad;
+    var clientes  = (List<SistemaERP.Models.Cliente>)ViewBag.Clientes;
+    var acuerdos  = (List<SistemaERP.Models.AcuerdoPago>)ViewBag.AcuerdosPago;
+    var kpis      = ViewBag.Kpis;
+    int total = ViewBag.Total; int page = ViewBag.Page; int pageSize = ViewBag.PageSize;
+}
+<style>
+.est-cxc{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;font-weight:600;padding:3px 10px;border-radius:20px}
+.est-cxc::before{content:'';width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.ec-VIGENTE{background:#f0fdf4;color:#16a34a}.ec-VIGENTE::before{background:#16a34a}
+.ec-VENCIDA{background:#fef2f2;color:#dc2626}.ec-VENCIDA::before{background:#dc2626}
+.ec-PAGADA{background:#f1f5f9;color:#64748b}.ec-PAGADA::before{background:#9ca3af}
+.ec-CASTIGADA{background:#f1f5f9;color:#64748b}.ec-CASTIGADA::before{background:#9ca3af}
+.ec-JUDICIAL{background:#fdf4ff;color:#9333ea}.ec-JUDICIAL::before{background:#9333ea;animation:pulse 1.5s infinite}
+@@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.ant-bar{height:8px;border-radius:10px;display:flex;overflow:hidden;gap:1px}
+.ant-corriente{background:#16a34a}.ant-d30{background:#d97706}
+.ant-d60{background:#ea580c}.ant-d90{background:#dc2626}.ant-d90plus{background:#7c3aed}
+.modal-tabs{display:flex;gap:0;border-bottom:1px solid var(--color-border);margin:0 -20px 20px;padding:0 20px;overflow-x:auto}
+.modal-tab{padding:9px 14px;font-size:.8125rem;font-weight:500;color:var(--color-text-secondary);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.modal-tab.active{color:#0e7490;border-bottom-color:#0e7490;font-weight:600}
+.modal-tab-panel{display:none}.modal-tab-panel.active{display:block}
+.form-section{border:1px solid var(--color-border-light);border-radius:2px;padding:14px 16px;margin-bottom:14px}
+.form-section-title{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:12px}
+.form-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.inner-table{width:100%;border-collapse:collapse;font-size:.8125rem}
+.inner-table th{background:var(--color-border-light);padding:7px 10px;font-size:.6875rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);border-bottom:1px solid var(--color-border)}
+.inner-table td{padding:8px 10px;border-bottom:1px solid var(--color-border-light);vertical-align:middle}
+.inner-table tr:last-child td{border-bottom:none}
+.check-toggle{display:flex;align-items:center;gap:8px;font-size:.8125rem;font-weight:500;cursor:pointer;user-select:none}
+.check-toggle input{width:15px;height:15px;accent-color:#0e7490}
+.page-btn{width:30px;height:30px;border:1px solid var(--color-border);border-radius:2px;background:#fff;font-size:.8125rem;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-primary);text-decoration:none}
+.page-btn:hover,.page-btn.active{background:#0e7490;color:#fff;border-color:#0e7490}
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Cuentas por Cobrar</h1>
+        <p class="page-subtitle">Cartera activa · Rutas de cobro · Antigüedad de saldos</p>
+    </div>
+    <div class="page-actions">
+        <button class="btn-secondary-app" onclick="abrirAntiguedad()">
+            <i class="bi bi-bar-chart-steps"></i> Antigüedad
+        </button>
+        <button class="btn-secondary-app" onclick="abrirChequesPosfechados()">
+            <i class="bi bi-calendar-check"></i> Cheques posfechados
+        </button>
+    </div>
+</div>
+
+<!-- KPIs -->
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px">
+    <div class="stat-card" style="border-left:3px solid #0e7490">
+        <div class="stat-label">Total cartera</div>
+        <div class="stat-value" style="font-size:1.25rem">Q @kpis.total.ToString("N0")</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #16a34a">
+        <div class="stat-label">Corriente</div>
+        <div class="stat-value" style="font-size:1.25rem">Q @kpis.corriente.ToString("N0")</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #dc2626">
+        <div class="stat-label">Cartera vencida</div>
+        <div class="stat-value" style="font-size:1.25rem;color:#dc2626">Q @kpis.vencida.ToString("N0")</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #9333ea">
+        <div class="stat-label">En proceso judicial</div>
+        <div class="stat-value">@kpis.judicial</div>
+    </div>
+    <div class="stat-card" style="border-left:3px solid #d97706">
+        <div class="stat-label">Cheques posfechados</div>
+        <div class="stat-value">@kpis.chequesPendientes</div>
+        <div class="stat-sub">pendientes de depositar</div>
+    </div>
+</div>
+
+<!-- BARRA ANTIGÜEDAD GLOBAL -->
+@{
+    var totalAnt    = antiguedad.Sum(a => a.Total);
+    var sumCorriente= antiguedad.Sum(a => a.Corriente);
+    var sumD30      = antiguedad.Sum(a => a.Dias1a30);
+    var sumD60      = antiguedad.Sum(a => a.Dias31a60);
+    var sumD90      = antiguedad.Sum(a => a.Dias61a90);
+    var sumPlus90   = antiguedad.Sum(a => a.MasDe90);
+}
+@if (totalAnt > 0)
+{
+    <div class="card" style="margin-bottom:16px;padding:14px 20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <span style="font-size:.875rem;font-weight:600">Distribución de cartera</span>
+            <span style="font-size:.8125rem;color:var(--color-text-muted)">Total Q @totalAnt.ToString("N2")</span>
+        </div>
+        <div class="ant-bar" style="height:14px">
+            @if(sumCorriente>0){<div class="ant-corriente" style="width:@((sumCorriente/totalAnt*100).ToString("F1"))%"></div>}
+            @if(sumD30>0){<div class="ant-d30" style="width:@((sumD30/totalAnt*100).ToString("F1"))%"></div>}
+            @if(sumD60>0){<div class="ant-d60" style="width:@((sumD60/totalAnt*100).ToString("F1"))%"></div>}
+            @if(sumD90>0){<div class="ant-d90" style="width:@((sumD90/totalAnt*100).ToString("F1"))%"></div>}
+            @if(sumPlus90>0){<div class="ant-d90plus" style="width:@((sumPlus90/totalAnt*100).ToString("F1"))%"></div>}
+        </div>
+        <div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap">
+            @foreach (var (label, color, val) in new[]{
+                ("Corriente","#16a34a",sumCorriente), ("1-30 días","#d97706",sumD30),
+                ("31-60 días","#ea580c",sumD60), ("61-90 días","#dc2626",sumD90), ("+90 días","#7c3aed",sumPlus90)
+            })
+            {
+                <div style="display:flex;align-items:center;gap:5px">
+                    <div style="width:10px;height:10px;border-radius:2px;background:@color;flex-shrink:0"></div>
+                    <span style="font-size:.75rem;color:var(--color-text-muted)">@label</span>
+                    <span style="font-size:.75rem;font-weight:700">Q @val.ToString("N0")</span>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<!-- FILTROS -->
+<div class="card" style="margin-bottom:16px">
+    <form method="get" style="padding:12px 16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select class="input-app" name="estado" onchange="this.form.submit()" style="width:140px">
+                <option value="">Estado: Todos</option>
+                @foreach(var e in new[]{"VIGENTE","VENCIDA","PAGADA","CASTIGADA","JUDICIAL"})
+                { <option value="@e" selected="@(ViewBag.Estado==e)">@e</option> }
+            </select>
+            <select class="input-app" name="clienteId" onchange="this.form.submit()" style="width:200px">
+                <option value="">Todos los clientes</option>
+                @foreach(var c in clientes)
+                { <option value="@c.Id" selected="@(ViewBag.ClienteId?.ToString()==c.Id.ToString())">@c.NombreComercial</option> }
+            </select>
+            <button type="submit" class="btn-primary-app"><i class="bi bi-funnel"></i> Filtrar</button>
+            <a href="/CuentasCobrar" class="btn-secondary-app"><i class="bi bi-x"></i> Limpiar</a>
+        </div>
+    </form>
+</div>
+
+<!-- TABLA CXC -->
+<div class="card">
+    <div class="table-wrap">
+        @if (!cxc.Any())
+        {
+            <div class="empty-state"><i class="bi bi-wallet2"></i><p>Sin cuentas por cobrar.</p></div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Cliente</th>
+                        <th>Venta</th>
+                        <th>F. Vencimiento</th>
+                        <th style="text-align:center">Días mora</th>
+                        <th style="text-align:right">Original</th>
+                        <th style="text-align:right">Pagado</th>
+                        <th style="text-align:right">Saldo</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center;width:180px">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in cxc)
+                    {
+                        var dias = c.DiasVencida;
+                        <tr id="rowCXC-@c.Id" style="@(dias>60?"background:#fff8f8":"")">
+                            <td style="font-weight:500">@c.Cliente?.NombreComercial</td>
+                            <td style="font-family:monospace;font-size:.8125rem">@c.Venta?.NumeroVenta</td>
+                            <td style="font-size:.8125rem">@c.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                            <td style="text-align:center">
+                                @if (dias > 0)
+                                {
+                                    <span style="font-weight:700;color:@(dias>90?"#7c3aed":dias>60?"#dc2626":dias>30?"#ea580c":"#d97706")">
+                                        @dias d
+                                    </span>
+                                }
+                                else
+                                { <span style="color:#16a34a;font-weight:600">Vigente</span> }
+                            </td>
+                            <td style="text-align:right">Q @c.MontoOriginal.ToString("N2")</td>
+                            <td style="text-align:right;color:#16a34a">Q @c.MontoPagado.ToString("N2")</td>
+                            <td style="text-align:right;font-weight:700;color:@(c.SaldoPendiente>0?"#dc2626":"#16a34a")">
+                                Q @c.SaldoPendiente.ToString("N2")
+                            </td>
+                            <td style="text-align:center">
+                                <span class="est-cxc ec-@c.Estado">@c.Estado</span>
+                            </td>
+                            <td style="text-align:center">
+                                <div style="display:flex;gap:3px;justify-content:center;flex-wrap:wrap">
+                                    @if (c.Estado == "VIGENTE" || c.Estado == "VENCIDA")
+                                    {
+                                        <button class="btn-icon-app" title="Registrar abono" onclick="abrirAbono(@c.Id, @c.SaldoPendiente, '@c.Cliente?.NombreComercial.Replace("'","\\'")')">
+                                            <i class="bi bi-cash-coin" style="color:#16a34a"></i>
+                                        </button>
+                                        <button class="btn-icon-app" title="Carta de cobro" onclick="verCartaCobro(@c.ClienteId)">
+                                            <i class="bi bi-envelope"></i>
+                                        </button>
+                                    }
+                                    @if (c.Estado == "VENCIDA")
+                                    {
+                                        <button class="btn-icon-app" title="Acuerdo de pago" onclick="abrirAcuerdo(@c.ClienteId,@c.SaldoPendiente,'@c.Cliente?.NombreComercial.Replace("'","\\'")')">
+                                            <i class="bi bi-file-earmark-check" style="color:#0891b2"></i>
+                                        </button>
+                                        <button class="btn-icon-app" title="Castigo de cartera" onclick="abrirCastigo(@c.Id,@c.SaldoPendiente,'@c.Cliente?.NombreComercial.Replace("'","\\'")')">
+                                            <i class="bi bi-x-circle" style="color:#dc2626"></i>
+                                        </button>
+                                        <button class="btn-icon-app" title="Cobro judicial" onclick="pasarJudicial(@c.Id)">
+                                            <i class="bi bi-briefcase" style="color:#9333ea"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        @{
+            int totalPages=(int)Math.Ceiling((double)total/pageSize);
+            string qs=$"estado={ViewBag.Estado}&clienteId={ViewBag.ClienteId}";
+        }
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--color-border);font-size:.8125rem;color:var(--color-text-muted)">
+                <span>@total cuenta(s)</span>
+                <div style="display:flex;gap:4px">
+                    @if(page>1){<a class="page-btn" href="?page=@(page-1)&@qs"><i class="bi bi-chevron-left"></i></a>}
+                    @for(int i=Math.Max(1,page-2);i<=Math.Min(totalPages,page+2);i++){<a class="page-btn @(i==page?"active":"")" href="?page=@i&@qs">@i</a>}
+                    @if(page<totalPages){<a class="page-btn" href="?page=@(page+1)&@qs"><i class="bi bi-chevron-right"></i></a>}
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- MODAL REGISTRAR ABONO -->
+<div class="modal fade" id="modalAbono" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-cash-coin me-2" style="color:#16a34a"></i>Registrar Abono</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="abCuentaId"/>
+                <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:2px;padding:10px 14px;margin-bottom:14px">
+                    <div style="font-weight:600" id="abClienteNombre"></div>
+                    <div style="font-size:.875rem;color:#166534">Saldo pendiente: <strong id="abSaldo">Q 0.00</strong></div>
+                </div>
+                <div class="form-grid-2" style="margin-bottom:12px">
+                    <div>
+                        <label class="lbl">Monto del abono *</label>
+                        <div style="position:relative">
+                            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                            <input class="input-app" id="abMonto" type="number" step="0.01" placeholder="0.00"
+                                   style="padding-left:26px;font-size:1.125rem;font-weight:700"/>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="lbl">Forma de pago *</label>
+                        <select class="input-app" id="abFormaPago" onchange="toggleCamposAbono()">
+                            <option value="EFECTIVO">Efectivo</option>
+                            <option value="TARJETA">Tarjeta</option>
+                            <option value="TRANSFERENCIA">Transferencia</option>
+                            <option value="CHEQUE">Cheque</option>
+                            <option value="CHEQUE_POSFECHADO">Cheque posfechado</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="bloqCheque" style="display:none">
+                    <div class="form-grid-2">
+                        <div><label class="lbl">No. de cheque *</label><input class="input-app" id="abNumeroCheque" placeholder="######"/></div>
+                        <div><label class="lbl">Fecha del cheque *</label><input class="input-app" type="date" id="abFechaCheque"/></div>
+                    </div>
+                </div>
+                <div id="bloqRef" style="display:none;margin-top:10px">
+                    <label class="lbl">No. de referencia</label>
+                    <input class="input-app" id="abReferencia" placeholder="No. de transferencia, voucher..."/>
+                </div>
+                <div id="bloqChequeDevuelto" style="display:none;margin-top:10px" class="alert-app warning">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div>Recuerda que si el cheque es devuelto, deberás registrar la devolución y el cargo correspondiente.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarAbono()">
+                    <i class="bi bi-floppy"></i> Registrar abono
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CARTA DE COBRO -->
+<div class="modal fade" id="modalCarta" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:560px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-envelope me-2" style="color:#0e7490"></i>Carta de Cobro</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="cartaNivelBadge" style="margin-bottom:12px"></div>
+                <textarea class="input-app" id="cartaTexto" rows="12" style="font-family:'Courier New',monospace;font-size:.875rem"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cerrar</button>
+                <button class="btn-primary-app" onclick="copiarCarta()">
+                    <i class="bi bi-clipboard"></i> Copiar texto
+                </button>
+                <button class="btn-primary-app" onclick="imprimirCarta()">
+                    <i class="bi bi-printer"></i> Imprimir
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ACUERDO DE PAGO -->
+<div class="modal fade" id="modalAcuerdo" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-file-earmark-check me-2" style="color:#0891b2"></i>Acuerdo de Pago — <span id="acClienteNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="acClienteId"/>
+                <div class="alert-app info" style="margin-bottom:14px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>El sistema generará las cuotas automáticamente y controlará el cumplimiento mensual.</div>
+                </div>
+                <div class="form-grid-2" style="margin-bottom:12px">
+                    <div>
+                        <label class="lbl">Monto total del acuerdo (Q)</label>
+                        <div style="position:relative">
+                            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)">Q</span>
+                            <input class="input-app" id="acMonto" type="number" step="0.01" style="padding-left:26px"/>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="lbl">Número de cuotas</label>
+                        <input class="input-app" id="acCuotas" type="number" value="3" min="1" oninput="calcularCuotaAcuerdo()"/>
+                    </div>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label class="lbl">Días entre cuotas</label>
+                    <select class="input-app" id="acDias" onchange="calcularCuotaAcuerdo()">
+                        <option value="7">Semanal (7 días)</option>
+                        <option value="15">Quincenal (15 días)</option>
+                        <option value="30" selected>Mensual (30 días)</option>
+                    </select>
+                </div>
+                <div id="acPreview" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:2px;padding:12px;display:none">
+                    <div style="font-size:.8125rem;font-weight:700;color:#166534;margin-bottom:4px">Resumen del acuerdo</div>
+                    <div style="font-size:.8125rem;color:#166534" id="acResumen"></div>
+                </div>
+                <div style="margin-top:10px">
+                    <label class="lbl">Observaciones</label>
+                    <textarea class="input-app" id="acObs" rows="2" placeholder="Condiciones especiales del acuerdo..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarAcuerdo()">
+                    <i class="bi bi-floppy"></i> Crear acuerdo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ANTIGÜEDAD -->
+<div class="modal fade" id="modalAntiguedad" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-bar-chart-steps me-2" style="color:#0e7490"></i>Antigüedad de Saldos</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <table class="inner-table">
+                    <thead>
+                        <tr>
+                            <th>Cliente</th>
+                            <th style="text-align:right;color:#16a34a">Corriente</th>
+                            <th style="text-align:right;color:#d97706">1-30 días</th>
+                            <th style="text-align:right;color:#ea580c">31-60 días</th>
+                            <th style="text-align:right;color:#dc2626">61-90 días</th>
+                            <th style="text-align:right;color:#7c3aed">+90 días</th>
+                            <th style="text-align:right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in antiguedad)
+                        {
+                            <tr>
+                                <td style="font-weight:500">@a.Cliente</td>
+                                <td style="text-align:right">@(a.Corriente>0?"Q "+a.Corriente.ToString("N2"):"—")</td>
+                                <td style="text-align:right;color:#d97706">@(a.Dias1a30>0?"Q "+a.Dias1a30.ToString("N2"):"—")</td>
+                                <td style="text-align:right;color:#ea580c">@(a.Dias31a60>0?"Q "+a.Dias31a60.ToString("N2"):"—")</td>
+                                <td style="text-align:right;color:#dc2626">@(a.Dias61a90>0?"Q "+a.Dias61a90.ToString("N2"):"—")</td>
+                                <td style="text-align:right;color:#7c3aed;font-weight:@(a.MasDe90>0?"700":"400")">@(a.MasDe90>0?"Q "+a.MasDe90.ToString("N2"):"—")</td>
+                                <td style="text-align:right;font-weight:700">Q @a.Total.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr style="background:#f8f9fa;font-weight:700">
+                            <td>TOTAL</td>
+                            <td style="text-align:right;color:#16a34a">Q @sumCorriente.ToString("N2")</td>
+                            <td style="text-align:right;color:#d97706">Q @sumD30.ToString("N2")</td>
+                            <td style="text-align:right;color:#ea580c">Q @sumD60.ToString("N2")</td>
+                            <td style="text-align:right;color:#dc2626">Q @sumD90.ToString("N2")</td>
+                            <td style="text-align:right;color:#7c3aed">Q @sumPlus90.ToString("N2")</td>
+                            <td style="text-align:right">Q @totalAnt.ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CHEQUES POSFECHADOS -->
+<div class="modal fade" id="modalChequesPosfech" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-calendar-check me-2" style="color:#d97706"></i>Cheques Posfechados</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div style="margin-bottom:12px">
+                    <label class="lbl">Mostrar cheques para los próximos</label>
+                    <select class="input-app" id="diasCheques" onchange="cargarCheqPosfech()" style="max-width:150px">
+                        <option value="3">3 días</option>
+                        <option value="7" selected>7 días</option>
+                        <option value="15">15 días</option>
+                        <option value="30">30 días</option>
+                    </select>
+                </div>
+                <div id="listaCheqPosfech">
+                    <div class="empty-state"><div class="spinner-border text-secondary"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CASTIGO -->
+<div class="modal fade" id="modalCastigo" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-x-circle me-2" style="color:#dc2626"></i>Castigo de Cartera</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="castigoId"/>
+                <div class="alert-app danger" style="margin-bottom:14px">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div>
+                        El castigo de cartera declara una deuda como <strong>incobrable</strong>.
+                        Esta acción requiere aprobación de gerencia y es auditada.
+                        La cuenta de <strong id="castigoCliente"></strong> por <strong id="castigoMonto"></strong> será castigada.
+                    </div>
+                </div>
+                <div>
+                    <label class="lbl">Motivo documentado *</label>
+                    <textarea class="input-app" id="castigoMotivo" rows="3" placeholder="Justificación del castigo..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-danger-app" onclick="confirmarCastigo()">
+                    <i class="bi bi-x-circle"></i> Castigar cartera
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+async function post(url, d) {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+    return r.json();
+}
+function switchTab(e, id) {
+    const w=e.target.closest('.modal-body');
+    w.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('active'));
+    w.querySelectorAll('.modal-tab-panel').forEach(p=>p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById(id)?.classList.add('active');
+}
+
+// ── Abono ──────────────────────────────────────────────────
+function abrirAbono(id, saldo, nombre) {
+    document.getElementById('abCuentaId').value = id;
+    document.getElementById('abClienteNombre').textContent = nombre;
+    document.getElementById('abSaldo').textContent = 'Q ' + parseFloat(saldo).toFixed(2);
+    document.getElementById('abMonto').value = '';
+    document.getElementById('abFormaPago').value = 'EFECTIVO';
+    toggleCamposAbono();
+    new bootstrap.Modal(document.getElementById('modalAbono')).show();
+}
+
+function toggleCamposAbono() {
+    const forma = document.getElementById('abFormaPago').value;
+    document.getElementById('bloqCheque').style.display   = forma.includes('CHEQUE') ? 'block':'none';
+    document.getElementById('bloqRef').style.display      = forma==='TRANSFERENCIA'||forma==='TARJETA' ? 'block':'none';
+    document.getElementById('bloqChequeDevuelto').style.display = forma.includes('CHEQUE') ? 'flex':'none';
+}
+
+async function guardarAbono() {
+    const dto = {
+        CuentaId: parseInt(document.getElementById('abCuentaId').value),
+        Monto: parseFloat(document.getElementById('abMonto').value)||0,
+        FormaPago: document.getElementById('abFormaPago').value,
+        Referencia: document.getElementById('abReferencia')?.value||null,
+        NumeroCheque: document.getElementById('abNumeroCheque')?.value||null,
+        FechaCheque: document.getElementById('abFechaCheque')?.value||null,
+        EsPosfechado: document.getElementById('abFormaPago').value==='CHEQUE_POSFECHADO'
+    };
+    if (!dto.Monto) { showToast('Ingresa un monto válido.','warning'); return; }
+    const r = await post('/CuentasCobrar/RegistrarAbono', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalAbono'))?.hide();
+        showToast(`Abono registrado. Saldo nuevo: Q ${parseFloat(r.saldoNuevo).toFixed(2)}`,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+
+// ── Carta de cobro ─────────────────────────────────────────
+async function verCartaCobro(clienteId) {
+    const r = await fetch(`/CuentasCobrar/CartaCobro?clienteId=${clienteId}`);
+    const data = await r.json();
+    if (!data.ok) { showToast(data.msg,'warning'); return; }
+    const niveles = { RECORDATORIO:'success', FORMAL:'warning', SUSPENSION:'danger', LEGAL:'danger' };
+    const niv = data.diasMora <= 5 ? 'RECORDATORIO' : data.diasMora<=15?'FORMAL':data.diasMora<=30?'SUSPENSION':'LEGAL';
+    document.getElementById('cartaNivelBadge').innerHTML =
+        `<span class="badge-status badge-${niveles[niv]||'warning'}">NIVEL: ${niv} · ${data.diasMora} días mora · Q ${parseFloat(data.saldo).toFixed(2)}</span>`;
+    document.getElementById('cartaTexto').value = data.carta;
+    new bootstrap.Modal(document.getElementById('modalCarta')).show();
+}
+function copiarCarta() {
+    navigator.clipboard.writeText(document.getElementById('cartaTexto').value);
+    showToast('Carta copiada al portapapeles.','success');
+}
+function imprimirCarta() { window.print(); }
+
+// ── Acuerdo de pago ────────────────────────────────────────
+function abrirAcuerdo(clienteId, monto, nombre) {
+    document.getElementById('acClienteId').value = clienteId;
+    document.getElementById('acClienteNombre').textContent = nombre;
+    document.getElementById('acMonto').value = parseFloat(monto).toFixed(2);
+    document.getElementById('acCuotas').value = 3;
+    document.getElementById('acObs').value = '';
+    calcularCuotaAcuerdo();
+    new bootstrap.Modal(document.getElementById('modalAcuerdo')).show();
+}
+
+function calcularCuotaAcuerdo() {
+    const monto  = parseFloat(document.getElementById('acMonto').value)||0;
+    const cuotas = parseInt(document.getElementById('acCuotas').value)||1;
+    const dias   = parseInt(document.getElementById('acDias').value)||30;
+    const cuota  = Math.round(monto/cuotas*100)/100;
+    const div    = document.getElementById('acPreview');
+    if (monto>0) {
+        div.style.display='block';
+        document.getElementById('acResumen').innerHTML =
+            `${cuotas} cuota(s) de <strong>Q ${cuota.toFixed(2)}</strong> cada ${dias} días. ` +
+            `Primera cuota en ${dias} días. Total: <strong>Q ${monto.toFixed(2)}</strong>`;
+    } else div.style.display='none';
+}
+
+async function guardarAcuerdo() {
+    const dto = {
+        ClienteId: parseInt(document.getElementById('acClienteId').value),
+        MontoTotal: parseFloat(document.getElementById('acMonto').value)||0,
+        NumeroCuotas: parseInt(document.getElementById('acCuotas').value)||3,
+        DiasEntresCuotas: parseInt(document.getElementById('acDias').value)||30,
+        Observaciones: document.getElementById('acObs').value
+    };
+    if (!dto.MontoTotal||!dto.NumeroCuotas) { showToast('Monto y cuotas son obligatorios.','warning'); return; }
+    const r = await post('/CuentasCobrar/CrearAcuerdoPago', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalAcuerdo'))?.hide();
+        showToast(r.msg,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+
+// ── Castigo ────────────────────────────────────────────────
+function abrirCastigo(id, monto, nombre) {
+    document.getElementById('castigoId').value=id;
+    document.getElementById('castigoCliente').textContent=nombre;
+    document.getElementById('castigoMonto').textContent='Q '+parseFloat(monto).toFixed(2);
+    document.getElementById('castigoMotivo').value='';
+    new bootstrap.Modal(document.getElementById('modalCastigo')).show();
+}
+
+async function confirmarCastigo() {
+    const motivo=document.getElementById('castigoMotivo').value.trim();
+    if(!motivo){showToast('El motivo es obligatorio.','warning');return;}
+    showConfirm({ title:'¿Confirmar castigo de cartera?', msg:'Esta acción es irreversible y queda en el registro de auditoría.', type:'danger', btnText:'Castigar',
+        onConfirm: async () => {
+            const r=await post('/CuentasCobrar/CastigarCartera',{CuentaId:parseInt(document.getElementById('castigoId').value),Motivo:motivo});
+            if(r.ok){bootstrap.Modal.getInstance(document.getElementById('modalCastigo'))?.hide();showToast(r.msg,'success');setTimeout(()=>location.reload(),700);}
+            else showToast(r.msg,'danger');
+        }
+    });
+}
+
+async function pasarJudicial(id) {
+    showConfirm({ title:'¿Pasar a cobro judicial?', msg:'La cuenta será marcada para proceso legal. El cobrador ya no la gestionará.', type:'warning', btnText:'Confirmar',
+        onConfirm: async () => {
+            const r=await post('/CuentasCobrar/PasarJudicial',{CuentaId:id});
+            if(r.ok){showToast(r.msg,'success');setTimeout(()=>location.reload(),700);}
+        }
+    });
+}
+
+// ── Antigüedad ─────────────────────────────────────────────
+function abrirAntiguedad() {
+    new bootstrap.Modal(document.getElementById('modalAntiguedad')).show();
+}
+
+// ── Cheques posfechados ────────────────────────────────────
+async function abrirChequesPosfechados() {
+    new bootstrap.Modal(document.getElementById('modalChequesPosfech')).show();
+    await cargarCheqPosfech();
+}
+async function cargarCheqPosfech() {
+    const dias = document.getElementById('diasCheques').value;
+    const r = await fetch(`/Tesoreria/ChequesProximos?dias=${dias}`);
+    const lista = await r.json();
+    document.getElementById('listaCheqPosfech').innerHTML = lista.length
+        ? `<table class="inner-table">
+            <thead><tr><th>Cliente</th><th>No. Cheque</th><th style="text-align:right">Monto</th><th style="text-align:center">F. Depósito</th><th style="text-align:center">Días restantes</th><th style="text-align:center">Acción</th></tr></thead>
+            <tbody>
+                ${lista.map(c=>`<tr>
+                    <td style="font-weight:500">${c.cliente}</td>
+                    <td style="font-family:monospace">${c.numeroCheque}</td>
+                    <td style="text-align:right;font-weight:700">Q ${parseFloat(c.monto).toFixed(2)}</td>
+                    <td style="text-align:center">${c.fechaCheque}</td>
+                    <td style="text-align:center">
+                        <span style="font-weight:700;color:${parseInt(c.diasRestantes)<=1?'#dc2626':parseInt(c.diasRestantes)<=3?'#d97706':'#16a34a'}">
+                            ${c.diasRestantes<=0?'HOY':c.diasRestantes+' días'}
+                        </span>
+                    </td>
+                    <td style="text-align:center">
+                        <button class="btn-secondary-app" style="padding:4px 10px;font-size:.75rem" onclick="marcarDepositado(${c.id},this)">
+                            <i class="bi bi-check2"></i> Depositado
+                        </button>
+                    </td>
+                </tr>`).join('')}
+            </tbody>
+           </table>`
+        : '<div class="empty-state"><i class="bi bi-check-circle-fill" style="color:#16a34a"></i><p>Sin cheques próximos a depositar.</p></div>';
+}
+
+async function marcarDepositado(id, btn) {
+    const r = await post('/Tesoreria/MarcarChequeDepositado', {Id:id});
+    if(r.ok){btn.closest('tr').style.opacity='.4';showToast('Cheque marcado como depositado.','success');}
+}
+</script>
+}

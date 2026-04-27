@@ -1,0 +1,389 @@
+﻿@{
+    ViewData["Title"] = "Requisiciones";
+    ViewData["Breadcrumb"] = "Compras";
+    var reqs        = (List<SistemaERP.Models.Requisicion>)ViewBag.Requisiciones;
+    var productos   = (List<SistemaERP.Models.Producto>)ViewBag.Productos;
+    var sugerencias = (List<SistemaERP.Services.SugerenciaCompra>)ViewBag.Sugerencias;
+    int total = ViewBag.Total; int page = ViewBag.Page; int pageSize = ViewBag.PageSize;
+}
+<style>
+.sug-prioridad { display:inline-flex;font-size:.6875rem;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:uppercase; }
+.sug-URGENTE { background:#fef2f2;color:#dc2626; }
+.sug-ALTA    { background:#fff7ed;color:#ea580c; }
+.sug-NORMAL  { background:#f0fdf4;color:#16a34a; }
+.stock-bar { height:5px;border-radius:10px;background:var(--color-border-light);overflow:hidden;margin-top:3px }
+.stock-fill-danger { background:#dc2626; } .stock-fill-warn { background:#d97706; } .stock-fill-ok { background:#16a34a; }
+.modal-tabs{display:flex;gap:0;border-bottom:1px solid var(--color-border);margin:0 -20px 20px;padding:0 20px;overflow-x:auto}
+.modal-tab{padding:9px 14px;font-size:.8125rem;font-weight:500;color:var(--color-text-secondary);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.modal-tab.active{color:#0e7490;border-bottom-color:#0e7490;font-weight:600}
+.modal-tab-panel{display:none}.modal-tab-panel.active{display:block}
+.form-section{border:1px solid var(--color-border-light);border-radius:2px;padding:14px 16px;margin-bottom:14px}
+.form-section-title{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:12px}
+.inner-table{width:100%;border-collapse:collapse;font-size:.8125rem}
+.inner-table th{background:var(--color-border-light);padding:7px 10px;font-size:.6875rem;font-weight:700;text-transform:uppercase;color:var(--color-text-muted);border-bottom:1px solid var(--color-border)}
+.inner-table td{padding:8px 10px;border-bottom:1px solid var(--color-border-light);vertical-align:middle}
+.inner-table tr:last-child td{border-bottom:none}
+.add-row-btn{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:500;color:#0e7490;background:none;border:none;cursor:pointer;padding:6px 0}
+.page-btn{width:30px;height:30px;border:1px solid var(--color-border);border-radius:2px;background:#fff;font-size:.8125rem;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-primary);text-decoration:none}
+.page-btn:hover,.page-btn.active{background:#0e7490;color:#fff;border-color:#0e7490}
+.req-main-card{overflow:hidden}
+.req-main-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 8px}
+.req-alert-wrap{padding:0 20px 16px}
+.req-filters{padding:0 20px 16px}
+.req-table-wrap{border-top:1px solid var(--color-border-light)}
+@@media (max-width: 700px){.req-main-header{flex-direction:column;align-items:stretch}}
+</style>
+
+<div class="card req-main-card">
+<div class="req-main-header">
+    <div>
+        <h1 class="page-title">Requisiciones de Compra</h1>
+    </div>
+    <div class="page-actions">
+        <button class="btn-secondary-app" onclick="abrirSugerencias()">
+            <i class="bi bi-lightning-charge"></i> Sugerencias automáticas (@sugerencias.Count)
+        </button>
+        <button class="btn-primary-app" onclick="abrirCrearReq()">
+            <i class="bi bi-plus-lg"></i> Nueva Requisición
+        </button>
+    </div>
+</div>
+
+@if (sugerencias.Any(s => s.Prioridad == "URGENTE"))
+{
+    <div class="req-alert-wrap">
+        <div class="alert-app danger">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div>
+                <strong>@sugerencias.Count(s=>s.Prioridad=="URGENTE") producto(s) sin stock</strong> — requieren compra urgente.
+                <a href="#" onclick="abrirSugerencias();return false" style="color:#dc2626;text-decoration:underline;margin-left:6px">Ver sugerencias</a>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="req-filters">
+    <form method="get" style="padding:12px 16px;border:1px solid var(--color-border);border-radius:2px;background:#fff">
+        <div style="display:flex;gap:8px;align-items:center">
+            <select class="input-app" name="estado" onchange="this.form.submit()" style="width:180px">
+                <option value="">Todos los estados</option>
+                @foreach(var e in new[]{"PENDIENTE","APROBADA","RECHAZADA","PROCESADA"})
+                { <option value="@e" selected="@(ViewBag.Estado==e)">@e</option> }
+            </select>
+            <button type="submit" class="btn-primary-app"><i class="bi bi-funnel"></i> Filtrar</button>
+            <a href="/Requisiciones" class="btn-secondary-app"><i class="bi bi-x"></i> Limpiar</a>
+        </div>
+    </form>
+</div>
+
+    <div class="table-wrap req-table-wrap">
+        @if (!reqs.Any())
+        {
+            <div class="empty-state"><i class="bi bi-list-check"></i><p>Sin requisiciones.</p></div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>No. Requisición</th>
+                        <th>Fecha requerida</th>
+                        <th>Productos</th>
+                        <th>Justificación</th>
+                        <th>Creado por</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="text-align:center;width:120px">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in reqs)
+                    {
+                        <tr>
+                            <td style="font-weight:700;font-family:monospace">@r.NumeroRequisicion</td>
+                            <td style="font-size:.8125rem">@r.FechaRequerida.ToString("dd/MM/yyyy")</td>
+                            <td style="font-size:.8125rem">@r.Detalles.Count producto(s)</td>
+                            <td style="font-size:.8125rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@r.Justificacion</td>
+                            <td style="font-size:.8125rem">@r.CreadoPor</td>
+                            <td style="text-align:center">
+                                <span class="badge-status @(r.Estado=="APROBADA"?"badge-success":r.Estado=="RECHAZADA"?"badge-danger":r.Estado=="PROCESADA"?"badge-neutral":"badge-warning")">
+                                    @r.Estado
+                                </span>
+                            </td>
+                            <td style="text-align:center">
+                                <div style="display:flex;gap:4px;justify-content:center">
+                                    @if (r.Estado == "PENDIENTE")
+                                    {
+                                        <button class="btn-icon-app" title="Aprobar" onclick="aprobarReq(@r.Id, true)">
+                                            <i class="bi bi-check-circle" style="color:#16a34a"></i>
+                                        </button>
+                                        <button class="btn-icon-app" title="Rechazar" onclick="aprobarReq(@r.Id, false)">
+                                            <i class="bi bi-x-circle" style="color:#dc2626"></i>
+                                        </button>
+                                    }
+                                    @if (r.Estado == "APROBADA")
+                                    {
+                                        <a class="btn-icon-app" href="/Compras?req=@r.Id" title="Crear OC desde requisición">
+                                            <i class="bi bi-bag-plus" style="color:#0e7490"></i>
+                                        </a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<!-- MODAL CREAR REQUISICIÓN -->
+<div class="modal fade" id="modalCrearReq" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-list-check me-2" style="color:#0e7490"></i>Nueva Requisición</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="form-section">
+                    <div class="form-section-title">Encabezado</div>
+                    <div class="form-grid-2" style="gap:10px">
+                        <div>
+                            <label class="lbl">Fecha requerida *</label>
+                            <input class="input-app" type="date" id="reqFecha" />
+                        </div>
+                        <div>
+                            <label class="lbl">Justificación *</label>
+                            <input class="input-app" id="reqJustificacion" placeholder="Motivo de la requisición..." />
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                    <span style="font-size:.875rem;font-weight:600">Productos solicitados</span>
+                    <button type="button" class="btn-primary-app" onclick="agregarLineaReq()" style="padding:6px 12px;font-size:.8125rem">
+                        <i class="bi bi-plus"></i> Agregar
+                    </button>
+                </div>
+                <table class="inner-table">
+                    <thead><tr><th>Producto</th><th style="width:100px">Cantidad</th><th>Observación</th><th style="width:30px"></th></tr></thead>
+                    <tbody id="bodyReq"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarReq()">
+                    <i class="bi bi-floppy"></i> Crear Requisición
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL SUGERENCIAS -->
+<div class="modal fade" id="modalSugerencias" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-lightning-charge me-2" style="color:#d97706"></i>Sugerencias de Reposición Automática</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="alert-app info" style="margin-bottom:14px">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>El sistema calculó estas sugerencias basándose en el <strong>consumo de los últimos 90 días</strong>, el tiempo de reposición y el stock de seguridad de cada producto. Puedes aceptar, modificar la cantidad o rechazar cada sugerencia.</div>
+                </div>
+                <table class="inner-table" id="tblSugerencias">
+                    <thead>
+                        <tr>
+                            <th style="width:30px"><input type="checkbox" id="chkTodos" onchange="selTodos(this)" style="accent-color:#0e7490"/></th>
+                            <th>Producto</th>
+                            <th style="text-align:center">Stock actual</th>
+                            <th style="text-align:center">Mínimo</th>
+                            <th style="text-align:center">Consumo/día</th>
+                            <th style="text-align:center">Cant. sugerida</th>
+                            <th>Proveedor</th>
+                            <th style="text-align:right">Costo est.</th>
+                            <th style="text-align:center">Prioridad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in sugerencias)
+                        {
+                            var pct = s.StockMinimo > 0 ? (double)(s.StockActual / s.StockMinimo * 100) : 0;
+                            var fillCls = pct <= 0 ? "stock-fill-danger" : pct < 50 ? "stock-fill-warn" : "stock-fill-ok";
+                            <tr id="sugRow-@s.ProductoId">
+                                <td><input type="checkbox" class="chk-sug" data-prod="@s.ProductoId" style="accent-color:#0e7490"/></td>
+                                <td>
+                                    <div style="font-weight:600;font-size:.8125rem">@s.Nombre</div>
+                                    <div style="font-family:monospace;font-size:.75rem;color:#9ca3af">@s.Codigo · @s.UnidadMedida</div>
+                                </td>
+                                <td style="text-align:center">
+                                    <div style="font-weight:700;color:@(s.StockActual<=0?"#dc2626":s.StockActual<=s.StockMinimo/2?"#d97706":"#16a34a")">
+                                        @s.StockActual.ToString("N1")
+                                    </div>
+                                    <div class="stock-bar"><div class="stock-fill @fillCls" style="width:@(Math.Min(pct,100).ToString("F0"))%"></div></div>
+                                </td>
+                                <td style="text-align:center;font-size:.8125rem">@s.StockMinimo.ToString("N1")</td>
+                                <td style="text-align:center;font-size:.8125rem">@s.ConsumoDiarioPromedio.ToString("N2")/d</td>
+                                <td style="text-align:center">
+                                    <input class="input-app sug-cant" type="number" step="1" value="@s.CantidadSugerida"
+                                           data-prod="@s.ProductoId"
+                                           style="width:70px;font-size:.8125rem;padding:4px 8px;text-align:center;font-weight:700"/>
+                                </td>
+                                <td style="font-size:.8125rem">@(s.ProveedorPrincipal ?? "—")</td>
+                                <td style="text-align:right;font-size:.8125rem;font-weight:600">
+                                    @(s.CostoEstimado.HasValue ? "Q " + s.CostoEstimado.Value.ToString("N2") : "—")
+                                </td>
+                                <td style="text-align:center">
+                                    <span class="sug-prioridad sug-@s.Prioridad">@s.Prioridad</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <!-- Total estimado -->
+                <div style="display:flex;justify-content:flex-end;padding:12px 0;border-top:1px solid var(--color-border);margin-top:8px">
+                    <div style="text-align:right">
+                        <div style="font-size:.8125rem;color:var(--color-text-muted)">Total estimado seleccionado:</div>
+                        <div style="font-size:1.125rem;font-weight:700;color:#0e7490" id="totalSugerencias">Q 0.00</div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn-primary-app" onclick="generarDesdeSugerencias()">
+                    <i class="bi bi-list-check"></i> Generar requisición con seleccionados
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+let reqRow = 0;
+
+async function post(url, d) {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(d) });
+    return r.json();
+}
+
+// ── Requisiciones ──────────────────────────────────────────
+function abrirCrearReq() {
+    reqRow = 0;
+    document.getElementById('bodyReq').innerHTML = '';
+    const hoy = new Date(); hoy.setDate(hoy.getDate()+3);
+    document.getElementById('reqFecha').value = hoy.toISOString().split('T')[0];
+    document.getElementById('reqJustificacion').value = '';
+    agregarLineaReq();
+    new bootstrap.Modal(document.getElementById('modalCrearReq')).show();
+}
+
+function agregarLineaReq(prodId=0, cant=1, obs='') {
+    const tbody = document.getElementById('bodyReq');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td>
+            <select class="input-app req-prod" style="font-size:.8125rem;padding:5px 8px">
+                <option value="0">Seleccionar producto...</option>
+                @foreach(var p in productos)
+                { <option value="@p.Id">@p.Nombre (@p.Codigo)</option> }
+            </select>
+        </td>
+        <td><input class="input-app req-cant" type="number" step="0.01" value="${cant}" style="width:80px;font-size:.8125rem;padding:5px 8px;text-align:center"/></td>
+        <td><input class="input-app req-obs" placeholder="Observación..." value="${obs}" style="font-size:.8125rem;padding:5px 8px"/></td>
+        <td><button class="btn-icon-app" style="width:26px;height:26px" onclick="this.closest('tr').remove()" type="button">
+            <i class="bi bi-trash" style="color:#dc2626;font-size:.75rem"></i>
+        </button></td>`;
+    if (prodId) tr.querySelector('.req-prod').value = prodId;
+    tbody.appendChild(tr);
+    reqRow++;
+}
+
+async function guardarReq() {
+    const fecha = document.getElementById('reqFecha').value;
+    const just  = document.getElementById('reqJustificacion').value.trim();
+    if (!fecha || !just) { showToast('Fecha y justificación son obligatorias.','warning'); return; }
+
+    const items = [];
+    document.querySelectorAll('#bodyReq tr').forEach(tr => {
+        const prod = parseInt(tr.querySelector('.req-prod')?.value)||0;
+        const cant = parseFloat(tr.querySelector('.req-cant')?.value)||0;
+        const obs  = tr.querySelector('.req-obs')?.value || '';
+        if (prod > 0 && cant > 0) items.push({ ProductoId: prod, Cantidad: cant, Observacion: obs });
+    });
+    if (!items.length) { showToast('Agrega al menos un producto.','warning'); return; }
+
+    const dto = { Justificacion: just, FechaRequerida: fecha, Items: items };
+    const r = await post('/Requisiciones/Crear', dto);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalCrearReq'))?.hide();
+        showToast(`Requisición ${r.numero} creada.`,'success');
+        setTimeout(()=>location.reload(),800);
+    } else showToast(r.msg,'danger');
+}
+
+async function aprobarReq(id, aprobado) {
+    showConfirm({
+        title: aprobado?'¿Aprobar requisición?':'¿Rechazar requisición?',
+        msg: aprobado?'La requisición quedará lista para generar cotizaciones y OC.':'La requisición será rechazada.',
+        type: aprobado?'warning':'danger', btnText: aprobado?'Aprobar':'Rechazar',
+        onConfirm: async () => {
+            const r = await post('/Requisiciones/Aprobar',{Id:id,Aprobado:aprobado});
+            if(r.ok){showToast(r.msg,'success');setTimeout(()=>location.reload(),700);}
+        }
+    });
+}
+
+// ── Sugerencias ────────────────────────────────────────────
+function abrirSugerencias() {
+    actualizarTotalSugerencias();
+    document.querySelectorAll('.chk-sug').forEach(c=>c.checked=false);
+    new bootstrap.Modal(document.getElementById('modalSugerencias')).show();
+}
+
+function selTodos(chk) {
+    document.querySelectorAll('.chk-sug').forEach(c=>c.checked=chk.checked);
+    actualizarTotalSugerencias();
+}
+
+document.addEventListener('change', e => {
+    if (e.target.classList.contains('chk-sug') || e.target.classList.contains('sug-cant'))
+        actualizarTotalSugerencias();
+});
+
+function actualizarTotalSugerencias() {
+    let total = 0;
+    document.querySelectorAll('.chk-sug:checked').forEach(chk => {
+        const row = chk.closest('tr');
+        const cant = parseFloat(row.querySelector('.sug-cant')?.value)||0;
+        // Buscar precio estimado desde el texto
+        const costoEl = row.querySelector('td:nth-child(8)');
+        const costoTxt = costoEl?.textContent?.replace('Q ','') || '0';
+        const costoUnit = parseFloat(costoTxt) / (parseFloat(row.querySelector('td:nth-child(6) input')?.defaultValue)||1);
+        total += cant * (isNaN(costoUnit)?0:costoUnit);
+    });
+    document.getElementById('totalSugerencias').textContent = 'Q ' + total.toFixed(2);
+}
+
+async function generarDesdeSugerencias() {
+    const seleccionados = [];
+    document.querySelectorAll('.chk-sug:checked').forEach(chk => {
+        const prod = parseInt(chk.dataset.prod)||0;
+        const cant = parseFloat(chk.closest('tr').querySelector('.sug-cant')?.value)||0;
+        if (prod > 0 && cant > 0) seleccionados.push({ ProductoId: prod, CantidadAceptada: cant });
+    });
+    if (!seleccionados.length) { showToast('Selecciona al menos un producto.','warning'); return; }
+
+    const r = await post('/Requisiciones/GenerarDesdeSugerencias', seleccionados);
+    if (r.ok) {
+        bootstrap.Modal.getInstance(document.getElementById('modalSugerencias'))?.hide();
+        showToast(`${r.msg}`, 'success');
+        setTimeout(()=>location.reload(),900);
+    } else showToast(r.msg,'danger');
+}
+</script>
+}

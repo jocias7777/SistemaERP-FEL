@@ -1,0 +1,765 @@
+﻿@{
+    ViewData["Title"] = "Apertura y Cierre de Caja";
+    ViewData["Breadcrumb"] = "Ventas › Punto de Venta";
+    var sesion = ViewBag.SesionAbierta as SistemaERP.Models.SesionCaja;
+    var historial = (List<SistemaERP.Models.SesionCaja>)ViewBag.Historial;
+    var cajas = (List<SistemaERP.Models.Caja>)ViewBag.Cajas;
+    bool hayAbierta = sesion != null;
+}
+
+<style>
+    .ac-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+
+    @@media (max-width:900px) {
+        .ac-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .denom-grid {
+        display: grid;
+        grid-template-columns: repeat(3,1fr);
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+    .denom-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .denom-label {
+        font-size: .75rem;
+        font-weight: 700;
+        color: var(--color-text-muted);
+        text-transform: uppercase;
+        letter-spacing: .04em;
+    }
+
+    .denom-input {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+        .denom-input span {
+            font-size: .8125rem;
+            font-weight: 600;
+            color: var(--color-text-secondary);
+            min-width: 48px;
+        }
+
+        .denom-input input {
+            width: 70px;
+            border: 1px solid var(--color-border);
+            border-radius: 2px;
+            padding: 5px 8px;
+            font-size: .875rem;
+            text-align: center;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+        }
+
+            .denom-input input:focus {
+                border-color: #0e7490;
+                box-shadow: 0 0 0 2px rgba(14,116,144,.1);
+            }
+
+    .total-denom {
+        margin-top: 14px;
+        padding: 10px 0 0;
+        border-top: 1px solid var(--color-border-light);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+        .total-denom span {
+            font-size: .875rem;
+            font-weight: 600;
+            color: var(--color-text-primary);
+        }
+
+        .total-denom strong {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #111827;
+            font-family: Consolas, "Roboto Mono", "Courier New", monospace;
+            letter-spacing: .03em;
+        }
+
+    .money-font {
+        font-family: Consolas, "Roboto Mono", "Courier New", monospace;
+        letter-spacing: .03em;
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .plain-alert-note {
+        margin-top: 12px;
+        padding: 0;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        color: #111827;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+    }
+
+        .plain-alert-note i {
+            color: #111827;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        .plain-alert-note div,
+        .plain-alert-note strong {
+            color: #111827;
+        }
+
+    .sesion-status {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 2px;
+        margin-bottom: 16px;
+    }
+
+        .sesion-status.bloqueada {
+            background: #fef2f2;
+            border-color: #fca5a5;
+        }
+
+    .sesion-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #16a34a;
+        flex-shrink: 0;
+        box-shadow: 0 0 0 3px rgba(22,163,74,.2);
+        animation: pulse 2s infinite;
+    }
+
+    @@keyframes pulse {
+        0%, 100% {
+            opacity: 1
+        }
+
+        50% {
+            opacity: .5
+        }
+    }
+
+    .hist-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--color-border-light);
+    }
+
+        .hist-row:last-child {
+            border-bottom: none;
+        }
+
+    .hist-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 2px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Apertura y Cierre de Caja</h1>
+        <p class="page-subtitle">Gestión de turnos, fondos y arqueos de caja</p>
+    </div>
+    @if (hayAbierta)
+    {
+        <div class="page-actions">
+            <a href="/POS/Caja" class="btn-primary-app">
+                <i class="bi bi-cash-register"></i> Ir a la caja
+            </a>
+        </div>
+    }
+</div>
+
+<div class="ac-grid">
+
+    <!-- COLUMNA IZQUIERDA -->
+    <div>
+        @if (hayAbierta)
+        {
+            <!-- SESIÓN ABIERTA -->
+            <div class="card" style="margin-bottom:16px">
+                <div class="card-header">
+                    <span class="card-title"><i class="bi bi-circle-fill me-2" style="color:#16a34a;font-size:.6rem"></i>Sesión activa</span>
+                    <span class="badge-status badge-success">Abierta</span>
+                </div>
+                <div class="card-body">
+                    <div class="sesion-status">
+                        <div class="sesion-dot"></div>
+                        <div>
+                            <div style="font-weight:600;font-size:.9375rem">@sesion!.Caja?.Nombre</div>
+                            <div style="font-size:.8125rem;color:var(--color-text-muted)">
+                                Abierta: @sesion.FechaApertura.ToString("dd/MM/yyyy HH:mm") ·
+                                Fondo: <strong>Q @sesion.FondoApertura.ToString("N2")</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Resumen live -->
+                    <div class="grid-3" style="gap:12px;margin-bottom:16px" id="resumenLive">
+                        <div class="stat-card">
+                            <div class="stat-label">Ventas del turno</div>
+                            <div class="stat-value" id="liveTotalVentas">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Efectivo en caja</div>
+                            <div class="stat-value" id="liveEfectivo">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">No. ventas</div>
+                            <div class="stat-value" id="liveCantVentas">0</div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button class="btn-secondary-app" onclick="abrirMovimiento('INGRESO')">
+                            <i class="bi bi-plus-circle"></i> Ingreso de efectivo
+                        </button>
+                        <button class="btn-secondary-app" onclick="abrirMovimiento('EGRESO')">
+                            <i class="bi bi-dash-circle"></i> Egreso de efectivo
+                        </button>
+                        <button class="btn-danger-app" onclick="abrirCierre()">
+                            <i class="bi bi-lock"></i> Cerrar caja
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <!-- APERTURA -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title"><i class="bi bi-unlock me-2" style="color:#0e7490"></i>Abrir caja</span>
+                </div>
+                <div class="card-body">
+                    <div style="margin-bottom:14px">
+                        <label class="lbl">Seleccionar caja *</label>
+                        <select class="input-app" id="selCaja">
+                            <option value="">Seleccionar...</option>
+                            @foreach (var c in cajas)
+                            {
+                                <option value="@c.Id">@c.Nombre — @c.Sucursal?.Nombre</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom:14px">
+                        <label class="lbl">Fondo de apertura (Q) *</label>
+                        <div class="input-group-app">
+                            <span class="input-prefix">Q</span>
+                            <input class="input-app" id="fondoApertura" type="number" step="0.01" value="0"
+                                   oninput="sincronizarFondoConDenominaciones()" />
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom:4px">
+                        <div style="font-size:.8125rem;font-weight:600;color:var(--color-text-secondary)">
+                            Denominaciones del fondo <span style="font-weight:400;color:var(--color-text-muted)">(opcional)</span>
+                        </div>
+                    </div>
+                    <div class="denom-grid" id="denomApertura">
+                        @foreach (var d in new[] { ("Q 200", "200"), ("Q 100", "100"), ("Q 50", "50"), ("Q 20", "20"), ("Q 10", "10"), ("Q 5", "5"), ("Q 1", "1"), ("Q 0.50", "0.50"), ("Q 0.25", "0.25") })
+                        {
+                            <div class="denom-item">
+                                <div class="denom-label">@d.Item1</div>
+                                <div class="denom-input">
+                                    <span>@d.Item1</span>
+                                    <input type="number" min="0" step="1" value="0"
+                                           data-valor="@d.Item2"
+                                           oninput="calcularTotalDenominaciones('apertura')"
+                                           class="denom-cant-apertura" />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="total-denom">
+                        <span>Total denominaciones</span>
+                        <strong id="totalDenomApertura" class="money-font">Q 0.00</strong>
+                    </div>
+
+                    <div style="margin-top:16px">
+                        <button class="btn-primary-app" onclick="abrirCajaAction()" style="width:100%;justify-content:center;padding:11px">
+                            <i class="bi bi-unlock"></i> Abrir caja
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- COLUMNA DERECHA: HISTORIAL -->
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="bi bi-clock-history me-2"></i>Historial de sesiones</span>
+            </div>
+            <div class="card-body" style="padding:0 16px 8px">
+                @if (!historial.Any())
+                {
+                    <div class="empty-state"><i class="bi bi-clock"></i><p>Sin historial de sesiones.</p></div>
+                }
+                else
+                {
+                    @foreach (var h in historial)
+                    {
+                        var colorBg = h.Estado == "ABIERTA" ? "#f0fdf4" : "#f8f9fa";
+                        var colorIcon = h.Estado == "ABIERTA" ? "#16a34a" : "#9ca3af";
+                        <div class="hist-row">
+                            <div class="hist-icon" style="background:@colorBg">
+                                <i class="bi bi-@(h.Estado == "ABIERTA" ? "unlock" : "lock")" style="color:@colorIcon"></i>
+                            </div>
+                            <div style="flex:1;min-width:0">
+                                <div style="font-weight:600;font-size:.875rem">@h.Caja?.Nombre</div>
+                                <div style="font-size:.75rem;color:var(--color-text-muted)">
+                                    @h.FechaApertura.ToString("dd/MM/yyyy HH:mm")
+                                    @if (h.FechaCierre.HasValue)
+                                    {
+                                        <span> → @h.FechaCierre.Value.ToString("HH:mm")</span>
+                                    }
+                                </div>
+                            </div>
+                            <div style="text-align:right;flex-shrink:0">
+                                <div style="font-size:.875rem;font-weight:700">Q @h.FondoApertura.ToString("N2")</div>
+                                @if (h.DiferenciaEfectivo.HasValue)
+                                {
+                                    var dif = h.DiferenciaEfectivo.Value;
+                                    <div style="font-size:.75rem;color:@(dif < 0 ? "#dc2626" : dif > 0 ? "#d97706" : "#16a34a")">
+                                        Dif: @(dif >= 0 ? "+" : "")@dif.ToString("N2")
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL MOVIMIENTO DE CAJA
+══════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalMovimiento" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="movTitulo">Ingreso de efectivo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="movTipo" />
+                <div style="margin-bottom:14px">
+                    <label class="lbl">Monto (Q) *</label>
+                    <div class="input-group-app">
+                        <span class="input-prefix">Q</span>
+                        <input class="input-app" id="movMonto" type="number" step="0.01" placeholder="0.00" />
+                    </div>
+                </div>
+                <div style="margin-bottom:14px">
+                    <label class="lbl">Motivo *</label>
+                    <input class="input-app" id="movMotivo" placeholder="Describe el motivo del movimiento..." />
+                </div>
+                <div>
+                    <label class="lbl">Autorizado por</label>
+                    <input class="input-app" id="movAutorizado" placeholder="Nombre del supervisor (opcional)" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarMovimiento()">
+                    <i class="bi bi-floppy"></i> Registrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CIERRE DE CAJA -->
+<div class="modal fade" id="modalCierre" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-lock me-2" style="color:#dc2626"></i>Cierre de caja</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Resumen del sistema -->
+                <div class="form-section" style="margin-bottom:16px">
+                    <div class="form-section-title">Resumen del sistema</div>
+                    <div class="grid-4" style="gap:12px">
+                        <div class="stat-card">
+                            <div class="stat-label">Total ventas</div>
+                            <div class="stat-value" id="cierreTotalVentas" style="font-size:1.25rem">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Efectivo sistema</div>
+                            <div class="stat-value" id="cierreEfectivoSistema" style="font-size:1.25rem">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Tarjeta</div>
+                            <div class="stat-value" id="cierreTarjetaSistema" style="font-size:1.25rem">Q 0.00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Transferencia</div>
+                            <div class="stat-value" id="cierreTransferSistema" style="font-size:1.25rem">Q 0.00</div>
+                        </div>
+                    </div>
+                    <div id="cierreAyudaSistema" class="plain-alert-note" style="display:none">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div id="cierreAyudaSistemaTexto"></div>
+                    </div>
+                </div>
+
+                <!-- Conteo físico -->
+                <div class="form-section" style="margin-bottom:16px">
+                    <div class="form-section-title">Conteo físico de efectivo</div>
+                    <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+                        <button type="button" class="btn-secondary-app" onclick="usarEfectivoEsperadoEnCierre()">
+                            <i class="bi bi-magic"></i> Usar efectivo esperado
+                        </button>
+                    </div>
+                    <div class="denom-grid">
+                        @foreach (var d in new[] { ("Q 200", "200"), ("Q 100", "100"), ("Q 50", "50"), ("Q 20", "20"), ("Q 10", "10"), ("Q 5", "5"), ("Q 1", "1"), ("Q 0.50", "0.50"), ("Q 0.25", "0.25") })
+                        {
+                            <div class="denom-item">
+                                <div class="denom-label">@d.Item1</div>
+                                <div class="denom-input">
+                                    <span>@d.Item1</span>
+                                    <input type="number" min="0" step="1" value="0"
+                                           data-valor="@d.Item2"
+                                           oninput="calcularCierre()"
+                                           class="denom-cant-cierre" />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="total-denom" style="margin-top:14px">
+                        <span>Total contado en efectivo</span>
+                        <strong id="totalContadoCierre" class="money-font">Q 0.00</strong>
+                    </div>
+                    <div id="cierreConteoHint" style="margin-top:10px;font-size:.8125rem;color:var(--color-text-muted)"></div>
+                </div>
+
+                <!-- Diferencia -->
+                <div id="bloqDiferencia" style="display:none">
+                    <div class="alert-app warning" id="alertaDiferencia">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div>
+                            <strong id="txtDiferencia"></strong>
+                            <div>Debes justificar la diferencia antes de cerrar la caja.</div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="lbl">Justificación de la diferencia *</label>
+                        <textarea class="input-app" id="justificacionDiferencia" rows="2"
+                                  placeholder="Explica el motivo de la diferencia..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Vouchers tarjeta -->
+                <div class="form-section" style="margin-top:16px">
+                    <div class="form-section-title">Cierre de otros medios</div>
+                    <div class="form-grid-3">
+                        <div>
+                            <label class="lbl">Total tarjeta contado (Q)</label>
+                            <div class="input-group-app">
+                                <span class="input-prefix">Q</span>
+                                <input class="input-app" id="cierreTarjetaContado" type="number" step="0.01" value="0" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="lbl">Total transferencias (Q)</label>
+                            <div class="input-group-app">
+                                <span class="input-prefix">Q</span>
+                                <input class="input-app" id="cierreTransferContado" type="number" step="0.01" value="0" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="lbl">Total cheques (Q)</label>
+                            <div class="input-group-app">
+                                <span class="input-prefix">Q</span>
+                                <input class="input-app" id="cierreChequeContado" type="number" step="0.01" value="0" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-danger-app" onclick="confirmarCierre()">
+                    <i class="bi bi-lock"></i> Confirmar cierre de caja
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value
+            ?? document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '';
+
+        async function post(url, data) {
+            const r = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': tok },
+                body: JSON.stringify(data)
+            });
+            return r.json();
+        }
+
+        // ── Denominaciones ────────────────────────────────────────
+        function calcularTotalDenominaciones(tipo) {
+            let total = 0;
+            document.querySelectorAll(`.denom-cant-${tipo}`).forEach(inp => {
+                const cant = parseFloat(inp.value) || 0;
+                const val  = parseFloat(inp.dataset.valor) || 0;
+                total += cant * val;
+            });
+            const el = tipo === 'apertura'
+                ? document.getElementById('totalDenomApertura')
+                : document.getElementById('totalContadoCierre');
+            if (el) el.textContent = 'Q ' + total.toFixed(2);
+            if (tipo === 'apertura')
+                document.getElementById('fondoApertura').value = total.toFixed(2);
+            if (tipo === 'cierre') calcularCierre();
+            return total;
+        }
+
+        function getDenominacionesJSON(clase) {
+            const obj = {};
+            document.querySelectorAll(`.${clase}`).forEach(inp => {
+                const val = inp.dataset.valor;
+                const cant = parseInt(inp.value) || 0;
+                if (cant > 0) obj[val] = cant;
+            });
+            return JSON.stringify(obj);
+        }
+
+        // ── Apertura ──────────────────────────────────────────────
+        async function abrirCajaAction() {
+            const cajaId = parseInt(document.getElementById('selCaja').value);
+            const fondo  = parseFloat(document.getElementById('fondoApertura').value);
+            if (!cajaId) { showToast('Selecciona una caja.', 'warning'); return; }
+            if (fondo < 0) { showToast('El fondo debe ser mayor o igual a 0.', 'warning'); return; }
+
+            const dto = {
+                CajaId: cajaId,
+                Fondo: fondo,
+                Denominaciones: getDenominacionesJSON('denom-cant-apertura')
+            };
+            const r = await post('/POS/AbrirCaja', dto);
+            if (r.ok) {
+                showToast(r.msg, 'success');
+                setTimeout(() => window.location.href = '/POS/Caja', 800);
+            } else showToast(r.msg, 'danger');
+        }
+
+        // ── Movimiento ────────────────────────────────────────────
+        function abrirMovimiento(tipo) {
+            document.getElementById('movTipo').value = tipo;
+            document.getElementById('movTitulo').textContent =
+                tipo === 'INGRESO' ? 'Ingreso de efectivo' : 'Egreso de efectivo';
+            document.getElementById('movMonto').value = '';
+            document.getElementById('movMotivo').value = '';
+            document.getElementById('movAutorizado').value = '';
+            new bootstrap.Modal(document.getElementById('modalMovimiento')).show();
+        }
+
+        async function guardarMovimiento() {
+            const dto = {
+                Tipo: document.getElementById('movTipo').value,
+                Monto: parseFloat(document.getElementById('movMonto').value),
+                Motivo: document.getElementById('movMotivo').value,
+                Autorizado: document.getElementById('movAutorizado').value
+            };
+            if (!dto.Monto || dto.Monto <= 0) { showToast('Ingresa un monto válido.', 'warning'); return; }
+            if (!dto.Motivo) { showToast('El motivo es obligatorio.', 'warning'); return; }
+            const r = await post('/POS/MovimientoCaja', dto);
+            if (r.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('modalMovimiento'))?.hide();
+                showToast(r.msg, 'success');
+                cargarResumenLive();
+            } else showToast(r.msg, 'danger');
+        }
+
+        // ── Cierre ────────────────────────────────────────────────
+        let resumenCierre = {};
+        function actualizarAyudaCierre(contado = 0) {
+            const ayuda = document.getElementById('cierreAyudaSistema');
+            const ayudaTexto = document.getElementById('cierreAyudaSistemaTexto');
+            const conteoHint = document.getElementById('cierreConteoHint');
+            if (!ayuda || !ayudaTexto || !conteoHint) return;
+
+            const totalVentas = resumenCierre.totalVentas ?? 0;
+            const efectivoSistema = resumenCierre.efectivoEnCaja ?? 0;
+            const fondoApertura = resumenCierre.fondoApertura ?? 0;
+            const cantVentas = resumenCierre.cantVentas ?? 0;
+
+            ayuda.style.display = 'block';
+
+            if (cantVentas === 0 && totalVentas <= 0.01) {
+                ayuda.className = 'plain-alert-note';
+                ayudaTexto.innerHTML = `No hubo ventas en este turno. El efectivo del sistema corresponde solo al fondo inicial de <strong>Q ${fondoApertura.toFixed(2)}</strong>. Si ese dinero sigue completo en caja, tu conteo físico debe sumar <strong>Q ${efectivoSistema.toFixed(2)}</strong>.`;
+            } else {
+                ayuda.className = 'plain-alert-note';
+                ayudaTexto.innerHTML = `El efectivo esperado en caja es <strong>Q ${efectivoSistema.toFixed(2)}</strong>. Ese monto incluye fondo inicial, ventas en efectivo y movimientos del turno.`;
+            }
+
+            if (contado <= 0.01 && efectivoSistema > 0.01) {
+                conteoHint.innerHTML = `Todavía no has ingresado denominaciones. Si cuentas exactamente lo esperado, el total contado debería quedar en <strong>Q ${efectivoSistema.toFixed(2)}</strong>.`;
+            } else {
+                conteoHint.textContent = '';
+            }
+        }
+
+        async function abrirCierre() {
+            const sesionId = @(hayAbierta? sesion!.Id : 0);
+            const r = await fetch(`/POS/ResumenSesion?sesionId=${sesionId}`);
+            resumenCierre = await r.json();
+
+            document.getElementById('cierreTotalVentas').textContent    = 'Q ' + resumenCierre.totalVentas.toFixed(2);
+            document.getElementById('cierreEfectivoSistema').textContent = 'Q ' + resumenCierre.efectivoEnCaja.toFixed(2);
+            document.getElementById('cierreTarjetaSistema').textContent  = 'Q ' + resumenCierre.totalTarjeta.toFixed(2);
+            document.getElementById('cierreTransferSistema').textContent = 'Q ' + resumenCierre.totalTransfer.toFixed(2);
+
+            document.querySelectorAll('.denom-cant-cierre').forEach(i => i.value = 0);
+            document.getElementById('totalContadoCierre').textContent = 'Q 0.00';
+            document.getElementById('bloqDiferencia').style.display = 'none';
+            document.getElementById('justificacionDiferencia').value = '';
+            actualizarAyudaCierre(0);
+            new bootstrap.Modal(document.getElementById('modalCierre')).show();
+        }
+
+        function calcularCierre() {
+            const contado = calcularTotalDenominaciones('cierre');
+            const sistema = resumenCierre.efectivoEnCaja ?? 0;
+            const dif = contado - sistema;
+            const bloq = document.getElementById('bloqDiferencia');
+            if (Math.abs(dif) > 0.01) {
+                bloq.style.display = 'block';
+                document.getElementById('txtDiferencia').textContent =
+                    dif > 0
+                        ? `Sobrante de Q ${dif.toFixed(2)} — hay más efectivo del esperado.`
+                        : `Faltante de Q ${Math.abs(dif).toFixed(2)} — hay menos efectivo del esperado.`;
+                const alert = document.getElementById('alertaDiferencia');
+                alert.className = 'alert-app ' + (dif > 0 ? 'warning' : 'danger');
+            } else {
+                bloq.style.display = 'none';
+            }
+            actualizarAyudaCierre(contado);
+        }
+
+        function usarEfectivoEsperadoEnCierre() {
+            let restante = Math.round((resumenCierre.efectivoEnCaja ?? 0) * 100) / 100;
+            const inputs = Array.from(document.querySelectorAll('.denom-cant-cierre'));
+
+            inputs.forEach(inp => inp.value = 0);
+
+            const denominaciones = inputs
+                .map(inp => ({
+                    input: inp,
+                    valor: Math.round((parseFloat(inp.dataset.valor) || 0) * 100)
+                }))
+                .sort((a, b) => b.valor - a.valor);
+
+            let restanteCentavos = Math.round(restante * 100);
+
+            denominaciones.forEach(d => {
+                if (d.valor <= 0 || restanteCentavos <= 0) return;
+                const cantidad = Math.floor(restanteCentavos / d.valor);
+                d.input.value = cantidad;
+                restanteCentavos -= cantidad * d.valor;
+            });
+
+            document.getElementById('cierreTarjetaContado').value = (resumenCierre.totalTarjeta ?? 0).toFixed(2);
+            document.getElementById('cierreTransferContado').value = (resumenCierre.totalTransfer ?? 0).toFixed(2);
+            document.getElementById('cierreChequeContado').value = (resumenCierre.totalCheque ?? 0).toFixed(2);
+
+            calcularCierre();
+
+            if (restanteCentavos !== 0) {
+                showToast('Se completó casi todo el monto esperado. Revisa centavos residuales antes de cerrar.', 'warning');
+            } else {
+                showToast('Se cargó automáticamente el efectivo esperado para el cierre.', 'success');
+            }
+        }
+
+        async function confirmarCierre() {
+            const contado = parseFloat(document.getElementById('totalContadoCierre').textContent.replace('Q ','')) || 0;
+            const sistema = resumenCierre.efectivoEnCaja ?? 0;
+            const dif = contado - sistema;
+            const justif = document.getElementById('justificacionDiferencia').value;
+
+            if (Math.abs(dif) > 0.01 && !justif) {
+                showToast('Debes justificar la diferencia antes de cerrar.', 'warning');
+                return;
+            }
+
+            showConfirm({
+                title: '¿Confirmar cierre de caja?',
+                msg: `Se cerrará la sesión con Q ${contado.toFixed(2)} contados.${Math.abs(dif) > 0.01 ? ` Diferencia: Q ${dif.toFixed(2)}` : ' Sin diferencias.'}`,
+                type: 'warning',
+                btnText: 'Cerrar caja',
+                onConfirm: async () => {
+                    const dto = {
+                        EfectivoContado: contado,
+                        Denominaciones: getDenominacionesJSON('denom-cant-cierre'),
+                        TotalTarjeta: parseFloat(document.getElementById('cierreTarjetaContado').value) || 0,
+                        TotalTransferencia: parseFloat(document.getElementById('cierreTransferContado').value) || 0,
+                        TotalCheque: parseFloat(document.getElementById('cierreChequeContado').value) || 0,
+                        JustificacionDiferencia: justif
+                    };
+                    const r = await post('/POS/CerrarCaja', dto);
+                    if (r.ok) {
+                        bootstrap.Modal.getInstance(document.getElementById('modalCierre'))?.hide();
+                        showToast('Caja cerrada correctamente. Diferencia: Q ' + (r.diferencia ?? 0).toFixed(2), 'success');
+                        setTimeout(() => location.reload(), 1000);
+                    } else showToast(r.msg, 'danger');
+                }
+            });
+        }
+
+        // ── Resumen live ──────────────────────────────────────────
+        async function cargarResumenLive() {
+            const sesionId = @(hayAbierta? sesion!.Id : 0);
+            if (!sesionId) return;
+            try {
+                const r = await fetch(`/POS/ResumenSesion?sesionId=${sesionId}`);
+                const d = await r.json();
+                document.getElementById('liveTotalVentas').textContent = 'Q ' + d.totalVentas.toFixed(2);
+                document.getElementById('liveEfectivo').textContent    = 'Q ' + d.efectivoEnCaja.toFixed(2);
+                document.getElementById('liveCantVentas').textContent  = d.cantVentas;
+            } catch {}
+        }
+        cargarResumenLive();
+        setInterval(cargarResumenLive, 30000);
+    </script>
+}

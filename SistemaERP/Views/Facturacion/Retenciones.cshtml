@@ -1,0 +1,331 @@
+﻿@{
+    ViewData["Title"] = "Retenciones FEL";
+    ViewData["Breadcrumb"] = "Ventas › Facturación FEL";
+    var retenciones = (List<SistemaERP.Models.Retencion>)ViewBag.Retenciones;
+    decimal totalIVA = ViewBag.TotalIVA;
+    decimal totalISR = ViewBag.TotalISR;
+}
+
+<style>
+    .fel-main-card {
+        overflow: hidden;
+    }
+
+    .fel-main-header {
+        padding: 18px 20px 8px;
+    }
+
+    .fel-main-body {
+        padding: 0 20px 20px;
+    }
+
+    .fel-table-card {
+        overflow: hidden;
+    }
+
+    .fel-table-header {
+        padding: 16px;
+        border-bottom: 1px solid var(--color-border-light);
+        background: #fff;
+    }
+
+    .fel-toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .fel-toolbar-primary {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .prod-filter-icon-btn {
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .prod-filter-icon-btn i {
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        .prod-filter-icon-btn.prod-filter-reset i {
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+
+    .ret-tipo {
+        display: inline-flex;
+        align-items: center;
+        font-size: .6875rem;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 20px;
+        text-transform: uppercase;
+    }
+
+    .ret-IVA {
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .ret-ISR {
+        background: #fef2f2;
+        color: #dc2626;
+    }
+
+    .form-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .form-grid-3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px;
+    }
+
+    .ret-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+        .ret-kpi-grid .stat-card {
+            padding: 8px 16px;
+            min-height: 0;
+            gap: 1px;
+        }
+</style>
+
+<div class="card fel-main-card">
+    <div class="fel-main-header">
+        <div>
+            <h1 class="page-title">Retenciones FEL</h1>
+            <p class="page-subtitle">Control de retenciones de IVA e ISR practicadas y recibidas</p>
+        </div>
+    </div>
+
+    <div class="fel-main-body">
+        <div class="ret-kpi-grid">
+            <div class="stat-card" style="border-left:3px solid #1d4ed8">
+                <div class="stat-label">Total retenciones IVA</div>
+                <div class="stat-value">Q @totalIVA.ToString("N2")</div>
+                <div class="stat-sub">Para declaración mensual</div>
+            </div>
+            <div class="stat-card" style="border-left:3px solid #dc2626">
+                <div class="stat-label">Total retenciones ISR</div>
+                <div class="stat-value">Q @totalISR.ToString("N2")</div>
+                <div class="stat-sub">Para declaración mensual</div>
+            </div>
+            <div class="stat-card" style="border-left:3px solid #0e7490">
+                <div class="stat-label">Total combinado</div>
+                <div class="stat-value">Q @((totalIVA + totalISR).ToString("N2"))</div>
+                <div class="stat-sub">@retenciones.Count retención(es)</div>
+            </div>
+        </div>
+
+        <div class="card fel-table-card">
+    <div class="fel-table-header">
+        <form method="get">
+            <div class="fel-toolbar">
+                <input class="input-app" type="date" name="fechaDesde" value="@ViewBag.FechaDesde" style="width:150px" />
+                <input class="input-app" type="date" name="fechaHasta" value="@ViewBag.FechaHasta" style="width:150px" />
+                <select class="input-app" name="tipo" style="width:150px">
+                    <option value="">Todos los tipos</option>
+                    <option value="IVA" selected="@(ViewBag.TipoFiltro == "IVA")">IVA</option>
+                    <option value="ISR" selected="@(ViewBag.TipoFiltro == "ISR")">ISR</option>
+                </select>
+                <button type="submit" class="btn-primary-app prod-filter-icon-btn" title="Filtrar" aria-label="Filtrar"><i class="bi bi-funnel-fill"></i></button>
+                <a href="/Facturacion/Retenciones" class="btn-secondary-app prod-filter-icon-btn prod-filter-reset" title="Limpiar" aria-label="Limpiar"><i class="bi bi-arrow-repeat"></i></a>
+                <div class="fel-toolbar-primary">
+                    <button type="button" class="btn-primary-app" onclick="abrirRegistrar()">
+                        <i class="bi bi-plus-lg"></i> Registrar retención
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+    <div class="table-wrap">
+        @if (!retenciones.Any())
+        {
+            <div class="empty-state"><i class="bi bi-percent"></i><p>Sin retenciones registradas en el período.</p></div>
+        }
+        else
+        {
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>No. Constancia</th>
+                        <th>Tipo</th>
+                        <th>NIT Retenedor</th>
+                        <th>Nombre Retenedor</th>
+                        <th style="text-align:right">Base</th>
+                        <th style="text-align:center">%</th>
+                        <th style="text-align:right">Monto retenido</th>
+                        <th>Fecha</th>
+                        <th style="text-align:center">Estado</th>
+                        <th style="width:80px;text-align:center">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in retenciones)
+                    {
+                        <tr>
+                            <td style="font-family:monospace;font-size:.8125rem">@r.NumeroConstancia</td>
+                            <td><span class="ret-tipo ret-@r.TipoRetencion">@r.TipoRetencion</span></td>
+                            <td style="font-family:monospace;font-size:.8125rem">@r.NitRetenedor</td>
+                            <td style="font-size:.875rem;font-weight:500">@r.NombreRetenedor</td>
+                            <td style="text-align:right">Q @r.BaseRetencion.ToString("N2")</td>
+                            <td style="text-align:center">@r.PorcentajeRetencion%</td>
+                            <td style="text-align:right;font-weight:700;color:#dc2626">Q @r.MontoRetencion.ToString("N2")</td>
+                            <td style="font-size:.8125rem">@r.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td style="text-align:center">
+                                <span class="badge-status @(r.Estado == "EMITIDA" ? "badge-success" : "badge-neutral")">@r.Estado</span>
+                            </td>
+                            <td style="text-align:center">
+                                <button class="btn-icon-app" title="Imprimir constancia" onclick="imprimirConstancia(@r.Id)">
+                                    <i class="bi bi-printer"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr style="background:#f8f9fa;font-weight:700">
+                        <td colspan="6" style="text-align:right;font-size:.875rem">Total retenciones:</td>
+                        <td style="text-align:right;color:#dc2626">Q @((totalIVA + totalISR).ToString("N2"))</td>
+                        <td colspan="3"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        }
+    </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REGISTRAR RETENCIÓN -->
+<div class="modal fade" id="modalRegistrar" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-percent me-2" style="color:#0e7490"></i>Registrar Retención</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="form-grid-2" style="margin-bottom:12px">
+                    <div>
+                        <label class="lbl">Tipo de retención *</label>
+                        <select class="input-app" id="retTipo" onchange="calcularMonto()">
+                            <option value="IVA">IVA — 5% (pequeño contribuyente)</option>
+                            <option value="ISR">ISR — 5%</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Base de retención (Q) *</label>
+                        <div style="position:relative">
+                            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-text-muted);font-size:.875rem">Q</span>
+                            <input class="input-app" id="retBase" type="number" step="0.01"
+                                   placeholder="0.00" oninput="calcularMonto()" style="padding-left:26px" />
+                        </div>
+                    </div>
+                </div>
+                <div class="form-grid-2" style="margin-bottom:12px">
+                    <div>
+                        <label class="lbl">NIT del agente retenedor *</label>
+                        <input class="input-app" id="retNIT" placeholder="NIT de quien retiene" />
+                    </div>
+                    <div>
+                        <label class="lbl">Nombre del retenedor *</label>
+                        <input class="input-app" id="retNombre" placeholder="Nombre / Razón social" />
+                    </div>
+                </div>
+                <!-- Preview cálculo -->
+                <div id="retCalculo" style="background:#fef2f2;border:1px solid #fca5a5;border-radius:2px;padding:12px 14px;display:none">
+                    <div style="font-size:.75rem;font-weight:700;color:#991b1b;margin-bottom:6px">RETENCIÓN CALCULADA</div>
+                    <div style="display:flex;justify-content:space-between;font-size:.875rem">
+                        <span>Base de retención:</span><strong id="retCalcBase">Q 0.00</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:.875rem">
+                        <span>Porcentaje:</span><strong id="retCalcPct">5%</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:1rem;font-weight:700;margin-top:6px;padding-top:6px;border-top:1px solid #fca5a5;color:#dc2626">
+                        <span>Monto a retener:</span><strong id="retCalcMonto">Q 0.00</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-primary-app" onclick="guardarRetencion()">
+                    <i class="bi bi-floppy"></i> Registrar y emitir constancia
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const tok = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+        async function post(url, data) {
+            const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':tok}, body:JSON.stringify(data) });
+            return r.json();
+        }
+
+        function abrirRegistrar() {
+            document.getElementById('retTipo').value = 'IVA';
+            document.getElementById('retBase').value = '';
+            document.getElementById('retNIT').value  = '';
+            document.getElementById('retNombre').value = '';
+            document.getElementById('retCalculo').style.display = 'none';
+            new bootstrap.Modal(document.getElementById('modalRegistrar')).show();
+        }
+
+        function calcularMonto() {
+            const base = parseFloat(document.getElementById('retBase').value) || 0;
+            const pct  = 5;
+            const monto = base * (pct / 100);
+            if (base > 0) {
+                document.getElementById('retCalcBase').textContent = 'Q ' + base.toFixed(2);
+                document.getElementById('retCalcPct').textContent  = pct + '%';
+                document.getElementById('retCalcMonto').textContent = 'Q ' + monto.toFixed(2);
+                document.getElementById('retCalculo').style.display = 'block';
+            } else {
+                document.getElementById('retCalculo').style.display = 'none';
+            }
+        }
+
+        async function guardarRetencion() {
+            const dto = {
+                TipoRetencion:  document.getElementById('retTipo').value,
+                BaseRetencion:  parseFloat(document.getElementById('retBase').value) || 0,
+                NitRetenedor:   document.getElementById('retNIT').value,
+                NombreRetenedor: document.getElementById('retNombre').value
+            };
+            if (!dto.BaseRetencion || !dto.NitRetenedor || !dto.NombreRetenedor) {
+                showToast('Completa todos los campos obligatorios.', 'warning'); return;
+            }
+            const r = await post('/Facturacion/RegistrarRetencion', dto);
+            if (r.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('modalRegistrar'))?.hide();
+                showToast(`Retención registrada. Constancia: ${r.constancia} — Monto: Q ${r.monto.toFixed(2)}`, 'success');
+                setTimeout(() => location.reload(), 900);
+            } else showToast(r.msg, 'danger');
+        }
+
+        function imprimirConstancia(id) { window.print(); }
+    </script>
+}

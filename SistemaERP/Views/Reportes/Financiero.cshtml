@@ -1,0 +1,214 @@
+﻿@{
+    ViewData["Title"] = "Reportes Financieros";
+    ViewData["Breadcrumb"] = "Reportes";
+    var porCategoria = ViewBag.PorCategoria as List<dynamic> ?? new();
+    decimal totalVentas = ViewBag.TotalVentas;
+    decimal costoVentas = ViewBag.CostoVentas;
+    decimal margenBruto = ViewBag.MargenBruto;
+    decimal pctMargen = ViewBag.PctMargen;
+    decimal stockVal = ViewBag.StockValorizado;
+    int mes = ViewBag.Mes; int anio = ViewBag.Anio;
+    var meses = new[] { "", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre" };
+}
+<style>
+    .fin-grid {
+        display: grid;
+        grid-template-columns: repeat(4,1fr);
+        gap: 14px;
+        margin-bottom: 20px
+    }
+
+    .fin-card {
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 2px;
+        padding: 16px
+    }
+
+    .fin-label {
+        font-size: .75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: var(--color-text-muted);
+        margin-bottom: 6px
+    }
+
+    .fin-value {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: var(--color-text-primary)
+    }
+
+    .fin-sub {
+        font-size: .8125rem;
+        color: var(--color-text-muted);
+        margin-top: 4px
+    }
+
+    .er-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--color-border-light)
+    }
+
+        .er-row:last-child {
+            border-bottom: none
+        }
+
+        .er-row.total {
+            background: #f8f9fa;
+            font-weight: 700;
+            font-size: 1rem;
+            border-top: 2px solid var(--color-border)
+        }
+
+    .er-label {
+        font-size: .875rem;
+        color: var(--color-text-secondary)
+    }
+
+    .er-value {
+        font-size: .875rem;
+        font-weight: 600
+    }
+
+    .cat-bar {
+        height: 8px;
+        border-radius: 4px;
+        background: #0e7490;
+        opacity: .85
+    }
+
+    .inner-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: .8125rem
+    }
+
+        .inner-table th {
+            background: var(--color-border-light);
+            padding: 7px 10px;
+            font-size: .6875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--color-text-muted);
+            border-bottom: 1px solid var(--color-border)
+        }
+
+        .inner-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid var(--color-border-light);
+            vertical-align: middle
+        }
+
+        .inner-table tr:last-child td {
+            border-bottom: none
+        }
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Estado de Resultados</h1>
+        <p class="page-subtitle">@meses[mes] @anio · Resumen ejecutivo financiero</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Reportes/Inventario" class="btn-secondary-app"><i class="bi bi-box-seam"></i> Inventario</a>
+        <a href="/LibroTributario" class="btn-secondary-app"><i class="bi bi-journal-text"></i> Libro tributario</a>
+    </div>
+</div>
+
+<!-- Selector período -->
+<div class="card" style="margin-bottom:16px;padding:12px 16px">
+    <form method="get" style="display:flex;gap:8px;align-items:center">
+        <select class="input-app" name="mes" style="width:150px">
+            @for (int m = 1; m <= 12; m++)
+            {
+                <option value="@m" selected="@(m == mes)">@meses[m]</option>
+            }
+        </select>
+        <input class="input-app" type="number" name="anio" value="@anio" style="width:90px" />
+        <button type="submit" class="btn-primary-app"><i class="bi bi-funnel"></i> Ver período</button>
+    </form>
+</div>
+
+<!-- KPIs -->
+<div class="fin-grid">
+    <div class="fin-card" style="border-left:3px solid #0e7490">
+        <div class="fin-label">Ventas netas</div>
+        <div class="fin-value">Q @totalVentas.ToString("N0")</div>
+    </div>
+    <div class="fin-card" style="border-left:3px solid #d97706">
+        <div class="fin-label">Costo de ventas</div>
+        <div class="fin-value" style="color:#d97706">Q @costoVentas.ToString("N0")</div>
+    </div>
+    <div class="fin-card" style="border-left:3px solid #16a34a">
+        <div class="fin-label">Margen bruto</div>
+        <div class="fin-value" style="color:#16a34a">Q @margenBruto.ToString("N0")</div>
+        <div class="fin-sub">@pctMargen% del total de ventas</div>
+    </div>
+    <div class="fin-card" style="border-left:3px solid #2563eb">
+        <div class="fin-label">Stock valorizado</div>
+        <div class="fin-value" style="color:#2563eb">Q @stockVal.ToString("N0")</div>
+        <div class="fin-sub">Al costo promedio</div>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:340px 1fr;gap:16px">
+    <!-- Estado de resultados -->
+    <div class="card">
+        <div class="libro-header">
+            <span class="libro-title">Estado de Resultados simplificado</span>
+        </div>
+        <div>
+            <div class="er-row">
+                <span class="er-label">Ventas netas</span>
+                <span class="er-value">Q @totalVentas.ToString("N2")</span>
+            </div>
+            <div class="er-row">
+                <span class="er-label" style="color:#d97706">(-) Costo de ventas</span>
+                <span class="er-value" style="color:#d97706">Q @costoVentas.ToString("N2")</span>
+            </div>
+            <div class="er-row total">
+                <span>= Margen bruto</span>
+                <span style="color:#16a34a">Q @margenBruto.ToString("N2")</span>
+            </div>
+            <div class="er-row" style="padding:10px 16px;background:#f0fdf4">
+                <span style="font-size:.8125rem;color:#16a34a">Margen %</span>
+                <span style="font-size:1.375rem;font-weight:800;color:#16a34a">@pctMargen%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Por categoría -->
+    <div class="card">
+        <div class="libro-header">
+            <span class="libro-title">Ventas por categoría</span>
+        </div>
+        <div style="padding:14px 16px">
+            @if (!porCategoria.Any())
+            {
+                <div class="empty-state"><i class="bi bi-bar-chart"></i><p>Sin datos.</p></div>
+            }
+            else
+            {
+                var maxCat = (decimal)porCategoria[0].Total;
+                @foreach (var cat in porCategoria)
+                {
+                    var pct = maxCat > 0 ? (double)((decimal)cat.Total / maxCat * 100) : 0;
+                    <div style="margin-bottom:12px">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                            <span style="font-size:.875rem;font-weight:500">@cat.Categoria</span>
+                            <span style="font-size:.875rem;font-weight:700">Q @((decimal)cat.Total).ToString("N0")</span>
+                        </div>
+                        <div style="height:8px;border-radius:4px;background:var(--color-border-light);overflow:hidden">
+                            <div class="cat-bar" style="width:@pct.ToString("F1")%"></div>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
